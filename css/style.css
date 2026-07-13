@@ -108,6 +108,22 @@ body {
   transition: width 0.25s ease, height 0.25s ease;
 }
 
+.sidebar__logo-fallback {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .sidebar__brand-name {
   font-size: 15px;
   font-weight: 700;
@@ -190,7 +206,7 @@ body {
 .main {
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
+  overflow-y: visible;
   padding: 32px 40px 48px;
 }
 
@@ -1014,7 +1030,7 @@ body {
 
 @media (max-width: 860px) {
   body {
-    overflow: auto;
+    overflow-x: hidden;
   }
 
   .app-shell {
@@ -1416,6 +1432,7 @@ select:focus-visible {
 .modal__actions .btn--ghost:focus-visible {
   outline-offset: 3px;
 }
+
 /* ========================================================================== 
    V2.2 — Responsive real: sin desplazamiento horizontal y menú móvil drawer
    ========================================================================== */
@@ -1850,7 +1867,7 @@ canvas {
   cursor: pointer;
 }
 
-.setting-toggle > span:first-child {
+.setting-toggle>span:first-child {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -1894,12 +1911,12 @@ canvas {
   transition: transform 0.15s ease, background 0.15s ease;
 }
 
-.setting-toggle input:checked + .toggle-ui {
+.setting-toggle input:checked+.toggle-ui {
   background: var(--accent-dim);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.setting-toggle input:checked + .toggle-ui::after {
+.setting-toggle input:checked+.toggle-ui::after {
   transform: translateX(18px);
   background: var(--accent);
 }
@@ -2009,6 +2026,7 @@ canvas {
 }
 
 @media (max-width: 640px) {
+
   .settings-company-grid,
   .details-grid,
   .visibility-grid,
@@ -2039,5 +2057,411 @@ canvas {
   .color-field {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+/* ========================================================================== 
+   Corrección visual: identidad centrada en sidebar contraído (escritorio)
+   ========================================================================== */
+@media (min-width: 861px) {
+  body.sidebar-collapsed .sidebar-toggle {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  body.sidebar-collapsed .sidebar__brand {
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  /* Oculta completamente el texto para que no reserve ancho ni se recorte. */
+  body.sidebar-collapsed .sidebar__brand-text {
+    display: none;
+  }
+
+  body.sidebar-collapsed .sidebar__logo,
+  body.sidebar-collapsed .sidebar__logo-fallback {
+    width: 34px;
+    height: 34px;
+    margin: 0 auto;
+  }
+
+  body.sidebar-collapsed .sidebar__logo-fallback {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+
+/* ==========================================================================
+   LAYOUT RESPONSIVE CONSOLIDADO
+   --------------------------------------------------------------------------
+   Escritorio:
+   - El navegador y el shell nunca generan scroll.
+   - Dashboard y Nueva Cotización permanecen contenidos en la pantalla.
+   - Configuración usa un único scroll interno.
+   - Trabajos e Historial pueden desplazarse si la lista supera la altura.
+
+   Móvil:
+   - El navegador controla el único scroll vertical.
+   - La barra superior mantiene logo, nombre y subtítulo.
+   - El drawer de navegación puede desplazarse de manera independiente.
+   ========================================================================== */
+
+/* ---------- Escritorio --------------------------------------------------- */
+@media (min-width: 861px) {
+
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden !important;
+  }
+
+  body {
+    padding: 0;
+  }
+
+  .app-shell {
+    width: 100%;
+    height: 100dvh;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .main {
+    display: block;
+    width: auto;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    padding: 32px 40px 48px;
+    overflow: hidden;
+  }
+
+  .view {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  /*
+    Configuración necesita desplazamiento por su extensión. Trabajos e
+    Historial conservan acceso a listas largas sin devolver el scroll al body.
+  */
+  #view-settings.is-active,
+  #view-new-quote.is-active,
+  #view-jobs.is-active,
+  #view-history.is-active {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding-right: 6px;
+    padding-bottom: 8px;
+  }
+
+  #view-dashboard.is-active {
+    overflow: hidden;
+  }
+
+  #view-settings,
+  #settingsForm,
+  .settings-layout {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  #settingsForm,
+  .settings-layout,
+  .settings-card {
+    overflow: visible;
+  }
+
+  /* Sidebar contraído: identidad perfectamente centrada y sin texto cortado. */
+  body.sidebar-collapsed .sidebar-toggle {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  body.sidebar-collapsed .sidebar__brand {
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  body.sidebar-collapsed .sidebar__brand-text {
+    display: none;
+  }
+
+  body.sidebar-collapsed .sidebar__logo,
+  body.sidebar-collapsed .sidebar__logo-fallback {
+    width: 34px;
+    height: 34px;
+    margin: 0 auto;
+  }
+
+  body.sidebar-collapsed .sidebar__logo-fallback {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+
+/* ---------- Móvil -------------------------------------------------------- */
+@media (max-width: 860px) {
+  html {
+    width: 100%;
+    height: auto;
+    min-height: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-y: visible;
+  }
+
+  body {
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    max-width: 100%;
+    padding: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.mobile-nav-open {
+    overflow: hidden;
+  }
+
+  .app-shell {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    min-height: 100dvh;
+    max-width: 100%;
+    padding-top: 62px;
+    overflow: visible;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    width: 100%;
+    height: 62px;
+    min-height: 62px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-toggle {
+    display: grid;
+    position: relative;
+    z-index: 52;
+    flex: 0 0 auto;
+    margin: 0;
+  }
+
+  /* Identidad empresarial visible en la barra superior. */
+  .sidebar__brand {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 9px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+  }
+
+  .sidebar__logo,
+  .sidebar__logo-fallback {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+  }
+
+  .sidebar__brand-text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .sidebar__brand-name,
+  .sidebar__brand-tag {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidebar__brand-name {
+    font-size: 13.5px;
+    line-height: 1.15;
+  }
+
+  .sidebar__brand-tag {
+    margin-top: 2px;
+    font-size: 10px;
+    line-height: 1.15;
+  }
+
+  .sidebar__footer {
+    display: none;
+  }
+
+  .sidebar__nav {
+    position: fixed;
+    top: 62px;
+    left: 0;
+    bottom: 0;
+    z-index: 51;
+    width: min(82vw, 320px);
+    max-width: 100%;
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--surface-sidebar);
+    border-right: 1px solid var(--border);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-105%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.22s ease, opacity 0.18s ease, visibility 0.22s;
+  }
+
+  body.mobile-nav-open .sidebar__nav {
+    transform: translateX(0);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .nav-item {
+    width: 100%;
+    flex: 0 0 auto;
+    white-space: normal;
+    padding: 13px 14px;
+  }
+
+  .main {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    max-height: none;
+    padding: 22px 16px 28px;
+    overflow: visible;
+  }
+
+  .view,
+  .view.is-active,
+  #view-settings,
+  #view-jobs,
+  #view-history,
+  #view-dashboard,
+  #view-new-quote,
+  #settingsForm,
+  .settings-layout {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .view__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .global-search {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .workspace,
+  .dashboard-columns,
+  .details-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card,
+  .panel {
+    padding: 18px;
+  }
+
+  .history-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .history-filters .input-shell,
+  .history-filters .btn {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .chip-row,
+  .job-card__top,
+  .job-card__bottom {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .main {
+    padding: 18px 12px 24px;
+  }
+
+  .card,
+  .panel,
+  .metric-card,
+  .job-card {
+    padding: 15px;
+    border-radius: var(--radius-md);
+  }
+}
+
+@media (min-width: 861px) {
+  #view-new-quote.is-active .workspace {
+    padding-bottom: 12px;
   }
 }

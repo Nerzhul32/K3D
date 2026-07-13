@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>K3D · Dashboard</title>
+  <title>Panel de gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link
     href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
@@ -36,10 +36,11 @@
           sustituye assets/logo-placeholder.svg, o cambia el src de #logoImg.
           Recomendado: imagen cuadrada, fondo transparente, mínimo 256x256px.
         -->
-        <img id="logoImg" class="sidebar__logo" src="" alt="Logo Kraken 3D">
+        <div id="sidebarLogoFallback" class="sidebar__logo-fallback" aria-hidden="true">TE</div>
+        <img id="logoImg" class="sidebar__logo" src="" alt="Logo de la empresa" hidden>
         <div class="sidebar__brand-text">
-          <div class="sidebar__brand-name">Tu Empresa<span class="dot">.</span></div>
-          <div class="sidebar__brand-tag">Panel interno</div>
+          <div class="sidebar__brand-name" id="sidebarBrandName">Tu Empresa<span class="dot">.</span></div>
+          <div class="sidebar__brand-tag" id="sidebarBrandTag">Panel de gestión</div>
         </div>
       </div>
 
@@ -192,13 +193,13 @@
 
             <form id="quoteEstimateForm" class="form" novalidate>
               <div class="field">
-                <label for="quoteUsdInput">Precio Bambu Studio (USD)</label>
+                <label for="quoteUsdInput">Costo base (USD)</label>
                 <div class="input-shell">
                   <span class="input-prefix">US$</span>
                   <input type="number" id="quoteUsdInput" placeholder="0.00" step="0.01" min="0" inputmode="decimal"
                     autocomplete="off">
                 </div>
-                <span class="field__hint">Valor entregado por el slicer para esta pieza</span>
+                <span class="field__hint">Costo de referencia expresado en dólares</span>
               </div>
 
               <div class="field">
@@ -208,7 +209,7 @@
                   <input type="number" id="quoteMultiplierInput" value="2.5" step="0.1" min="0" inputmode="decimal"
                     autocomplete="off">
                 </div>
-                <span class="field__hint">Cubre material, tiempo de máquina y margen de fallos</span>
+                <span class="field__hint">Permite incorporar costos, tiempo operativo y margen</span>
                 <div class="chip-row" id="quoteMultiplierChips">
                   <button type="button" class="chip" data-multiplier="2.5">2.5×</button>
                   <button type="button" class="chip" data-multiplier="3.0">3.0×</button>
@@ -371,6 +372,11 @@
                   <label for="settingsCompanyName">Nombre de la empresa</label>
                   <div class="input-shell"><input id="settingsCompanyName" type="text" autocomplete="organization">
                   </div>
+                </div>
+                <div class="field">
+                  <label for="settingsCompanyTagline">Texto bajo el nombre</label>
+                  <div class="input-shell"><input id="settingsCompanyTagline" type="text"
+                      placeholder="Ej: Panel de gestión" maxlength="60" autocomplete="off"></div>
                 </div>
                 <div class="field">
                   <label for="settingsCompanyEmail">Correo</label>

@@ -87,7 +87,7 @@ K3D.storage = (function () {
   function createBackup() {
     const timestamp = new Date().toISOString();
     const backup = {
-      app: "Kraken 3D",
+      app: "Panel de gestión",
       version: 1,
       exportedAt: timestamp,
       data: {
@@ -102,8 +102,8 @@ K3D.storage = (function () {
   }
 
   function restoreBackup(backup) {
-    if (!backup || backup.app !== "Kraken 3D" || !backup.data || !Array.isArray(backup.data.orders)) {
-      throw new Error("El archivo no es un respaldo válido de Kraken 3D");
+    if (!backup || !["Panel de gestión", "Kraken 3D"].includes(backup.app) || !backup.data || !Array.isArray(backup.data.orders)) {
+      throw new Error("El archivo no es un respaldo válido del panel");
     }
     saveAllOrders(backup.data.orders);
     localStorage.setItem(COUNTER_KEY, String(Number.isFinite(backup.data.counter) ? backup.data.counter : backup.data.orders.length));

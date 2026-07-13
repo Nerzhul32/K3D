@@ -5,6 +5,7 @@ K3D.settings = (function () {
   const DEFAULTS = {
     company: {
       name: "",
+      tagline: "Panel de gestión",
       email: "",
       phone: "",
       instagram: "",
@@ -15,9 +16,9 @@ K3D.settings = (function () {
       accentColor: "#00b06c",
       textColor: "#141414",
       softBackgroundColor: "#f6faf8",
-      title: "Cotización de Impresión 3D",
+      title: "Cotización",
       clientMessage:
-        "Estimado(a) cliente, junto con saludar, enviamos la cotización solicitada para su proyecto de impresión 3D. Para iniciar el trabajo se requiere un abono del 50% del total. El saldo restante se paga al finalizar y entregar el trabajo.",
+        "Estimado(a) cliente, junto con saludar, enviamos la cotización solicitada. Para iniciar el trabajo se requiere el abono indicado. El saldo restante se paga según las condiciones acordadas.",
       visibility: {
         companyEmail: true,
         companyPhone: true,

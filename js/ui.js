@@ -12,6 +12,9 @@ K3D.ui = (function () {
   const els = {
     sidebarToggle: document.getElementById("sidebarToggle"),
     logoImg: document.getElementById("logoImg"),
+    sidebarLogoFallback: document.getElementById("sidebarLogoFallback"),
+    sidebarBrandName: document.getElementById("sidebarBrandName"),
+    sidebarBrandTag: document.getElementById("sidebarBrandTag"),
     toast: document.getElementById("toast"),
 
     navItems: document.querySelectorAll(".nav-item[data-view]"),
@@ -86,6 +89,7 @@ K3D.ui = (function () {
     // Configuración
     settingsForm: document.getElementById("settingsForm"),
     settingsCompanyName: document.getElementById("settingsCompanyName"),
+    settingsCompanyTagline: document.getElementById("settingsCompanyTagline"),
     settingsCompanyEmail: document.getElementById("settingsCompanyEmail"),
     settingsCompanyPhone: document.getElementById("settingsCompanyPhone"),
     settingsCompanyInstagram: document.getElementById("settingsCompanyInstagram"),
@@ -947,6 +951,41 @@ K3D.ui = (function () {
 
   let settingsLogoDataUrl = "";
 
+  function getCompanyInitials(name) {
+    const words = String(name || "Tu Empresa").trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join("") || "TE";
+  }
+
+  function applyCompanyBranding(config = K3D.settings.get()) {
+    const company = config.company || {};
+    const name = company.name?.trim() || "Tu Empresa";
+    const tagline = company.tagline?.trim() || "Panel de gestión";
+    const logo = company.logoDataUrl || "";
+
+    if (els.sidebarBrandName) {
+      els.sidebarBrandName.innerHTML = `${utils.escapeHtml(name)}<span class="dot">.</span>`;
+    }
+    if (els.sidebarBrandTag) els.sidebarBrandTag.textContent = tagline;
+
+    if (els.logoImg) {
+      if (logo) {
+        els.logoImg.src = logo;
+        els.logoImg.alt = `Logo de ${name}`;
+        els.logoImg.hidden = false;
+        if (els.sidebarLogoFallback) els.sidebarLogoFallback.hidden = true;
+      } else {
+        els.logoImg.removeAttribute("src");
+        els.logoImg.hidden = true;
+        if (els.sidebarLogoFallback) {
+          els.sidebarLogoFallback.textContent = getCompanyInitials(name);
+          els.sidebarLogoFallback.hidden = false;
+        }
+      }
+    }
+
+    document.title = `${name} · Panel de gestión`;
+  }
+
   function updateBreakdownLabels() {
     const pct = Number(K3D.settings.get().quotation.depositPercentage) || 0;
     const rows = document.querySelectorAll("#breakdown .breakdown__row");
@@ -976,6 +1015,7 @@ K3D.ui = (function () {
   function renderSettingsView() {
     const config = K3D.settings.get();
     els.settingsCompanyName.value = config.company.name;
+    els.settingsCompanyTagline.value = config.company.tagline || "Panel de gestión";
     els.settingsCompanyEmail.value = config.company.email;
     els.settingsCompanyPhone.value = config.company.phone;
     els.settingsCompanyInstagram.value = config.company.instagram;
@@ -1007,7 +1047,8 @@ K3D.ui = (function () {
     els.settingsVisibilityInputs.forEach((input) => { visibility[input.dataset.visibility] = input.checked; });
     return {
       company: {
-        name: els.settingsCompanyName.value.trim() || "Kraken 3D",
+        name: els.settingsCompanyName.value.trim(),
+        tagline: els.settingsCompanyTagline.value.trim() || "Panel de gestión",
         email: els.settingsCompanyEmail.value.trim(),
         phone: els.settingsCompanyPhone.value.trim(),
         instagram: els.settingsCompanyInstagram.value.trim(),
@@ -1042,6 +1083,7 @@ K3D.ui = (function () {
     els.quoteMultiplierInput.value = next.quotation.defaultMultiplier;
     markActiveChip(els.quoteMultiplierChips, next.quotation.defaultMultiplier);
     updateBreakdownLabels();
+    applyCompanyBranding(next);
     showToast("Configuración guardada correctamente");
   }
 
@@ -1075,7 +1117,7 @@ K3D.ui = (function () {
 
     els.settingsExportBackupBtn.addEventListener("click", () => {
       const backup = K3D.storage.createBackup();
-      downloadJson(backup, `kraken3d-respaldo-${new Date().toISOString().slice(0, 10)}.json`);
+      downloadJson(backup, `respaldo-panel-${new Date().toISOString().slice(0, 10)}.json`);
       renderBackupStats();
       showToast("Respaldo exportado correctamente");
     });
@@ -1088,7 +1130,7 @@ K3D.ui = (function () {
         try {
           const backup = JSON.parse(String(reader.result));
           K3D.storage.restoreBackup(backup);
-          renderSettingsView(); refreshListViews(); updateBreakdownLabels();
+          renderSettingsView(); refreshListViews(); updateBreakdownLabels(); applyCompanyBranding();
           showToast("Respaldo importado correctamente");
         } catch (error) { console.error(error); showToast(error.message || "No se pudo importar el respaldo"); }
         finally { els.settingsImportBackupInput.value = ""; }
@@ -1105,7 +1147,7 @@ K3D.ui = (function () {
       title: "Restablecer configuración",
       message: "Se recuperarán los valores predeterminados. Los trabajos guardados no se eliminarán.",
       confirmLabel: "Restablecer",
-      onConfirm: () => { K3D.settings.reset(); renderSettingsView(); updateBreakdownLabels(); showToast("Configuración restablecida"); },
+      onConfirm: () => { K3D.settings.reset(); renderSettingsView(); updateBreakdownLabels(); applyCompanyBranding(); showToast("Configuración restablecida"); },
     }));
     renderSettingsView();
   }
@@ -1126,9 +1168,10 @@ K3D.ui = (function () {
       initNewQuoteView();
       initHistoryView();
       initSettingsView();
+      applyCompanyBranding();
       renderDashboard();
     } catch (error) {
-      console.error("Error inicializando la app Kraken 3D:", error);
+      console.error("Error inicializando la aplicación:", error);
       showToast("Ocurrió un error al iniciar la app. Revisa la consola (F12).");
     }
   }
