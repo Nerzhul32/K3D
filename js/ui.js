@@ -1,0 +1,926 @@
+/* ==========================================================================
+   ui.js — Conecta la lógica de negocio (orders/dashboard/calculator/pdf)
+   con el DOM. Es el único archivo que hace document.getElementById /
+   querySelector para pintar cosas — el resto de módulos son lógica pura.
+
+   Namespace global: window.K3D.ui
+   ========================================================================== */
+
+K3D.ui = (function () {
+  const { utils, orders, dashboard, calculator, pdf } = K3D;
+
+  const els = {
+    sidebarToggle: document.getElementById("sidebarToggle"),
+    logoImg: document.getElementById("logoImg"),
+    toast: document.getElementById("toast"),
+
+    navItems: document.querySelectorAll(".nav-item[data-view]"),
+    views: document.querySelectorAll(".view[data-view]"),
+
+    // Dashboard
+    globalSearchInput: document.getElementById("globalSearchInput"),
+    searchResults: document.getElementById("searchResults"),
+    searchResultsCount: document.getElementById("searchResultsCount"),
+    searchResultsGrid: document.getElementById("searchResultsGrid"),
+    searchEmptyState: document.getElementById("searchEmptyState"),
+    clearSearchBtn: document.getElementById("clearSearchBtn"),
+    dashboardContent: document.getElementById("dashboardContent"),
+    metricsGrid: document.getElementById("metricsGrid"),
+    latestJobsGrid: document.getElementById("latestJobsGrid"),
+    activityList: document.getElementById("activityList"),
+
+    // Nueva Cotización
+    quoteClientNameInput: document.getElementById("quoteClientNameInput"),
+    quoteClientContactInput: document.getElementById("quoteClientContactInput"),
+    quoteMaterialInput: document.getElementById("quoteMaterialInput"),
+    quoteColorInput: document.getElementById("quoteColorInput"),
+    quoteQuantityInput: document.getElementById("quoteQuantityInput"),
+    quoteEstimatedTimeInput: document.getElementById("quoteEstimatedTimeInput"),
+    quoteDescriptionInput: document.getElementById("quoteDescriptionInput"),
+    quoteNotesInput: document.getElementById("quoteNotesInput"),
+
+    quoteForm: document.getElementById("quoteEstimateForm"),
+    quoteUsdInput: document.getElementById("quoteUsdInput"),
+    quoteMultiplierInput: document.getElementById("quoteMultiplierInput"),
+    quoteMultiplierChips: document.querySelectorAll("#quoteMultiplierChips .chip"),
+    quoteDolarInput: document.getElementById("quoteDolarInput"),
+    quoteDolarHint: document.getElementById("quoteDolarHint"),
+    quoteDolarSourceBadge: document.getElementById("quoteDolarSourceBadge"),
+    quoteRefreshFx: document.getElementById("quoteRefreshFx"),
+    quoteFxStatus: document.getElementById("quoteFxStatus"),
+    quoteFxStatusText: document.getElementById("quoteFxStatusText"),
+    quoteErrorBanner: document.getElementById("quoteErrorBanner"),
+    quoteEstimateBtn: document.getElementById("quoteEstimateBtn"),
+    quoteEstimateContainer: document.getElementById("estimate"),
+    quoteEstimateValue: document.getElementById("quoteEstimateValue"),
+    quoteEstimateBreakdown: document.getElementById("quoteEstimateBreakdown"),
+    quoteUseAsFinalBtn: document.getElementById("quoteUseAsFinalBtn"),
+
+    quoteFinalPriceInput: document.getElementById("quoteFinalPriceInput"),
+    quoteRoundBtn: document.getElementById("quoteRoundBtn"),
+    quoteBreakdownTotal: document.getElementById("quoteBreakdownTotal"),
+    quoteBreakdownAbono: document.getElementById("quoteBreakdownAbono"),
+    quoteBreakdownSaldo: document.getElementById("quoteBreakdownSaldo"),
+    quoteCopyBtn: document.getElementById("quoteCopyBtn"),
+    quoteExportPdfBtn: document.getElementById("quoteExportPdfBtn"),
+    quoteSaveBtn: document.getElementById("quoteSaveBtn"),
+
+    // Modal de confirmación reutilizable
+    confirmModalOverlay: document.getElementById("confirmModalOverlay"),
+    confirmModalTitle: document.getElementById("confirmModalTitle"),
+    confirmModalMessage: document.getElementById("confirmModalMessage"),
+    confirmModalCancelBtn: document.getElementById("confirmModalCancelBtn"),
+    confirmModalConfirmBtn: document.getElementById("confirmModalConfirmBtn"),
+
+    // Trabajos
+    jobsGrid: document.getElementById("jobsGrid"),
+    jobsEmptyState: document.getElementById("jobsEmptyState"),
+
+    // Historial
+    historySearchInput: document.getElementById("historySearchInput"),
+    historyDateInput: document.getElementById("historyDateInput"),
+    historyClearBtn: document.getElementById("historyClearBtn"),
+    historyGrid: document.getElementById("historyGrid"),
+    historyEmptyState: document.getElementById("historyEmptyState"),
+  };
+  function initSidebarToggle() {
+    const mobileQuery = window.matchMedia("(max-width: 860px)");
+
+    const closeMobileNav = () => {
+      document.body.classList.remove("mobile-nav-open");
+      els.sidebarToggle?.setAttribute("aria-expanded", "false");
+      els.sidebarToggle?.setAttribute("aria-label", "Abrir panel de atajos");
+    };
+
+    const syncSidebarMode = () => {
+      if (mobileQuery.matches) {
+        document.body.classList.remove("sidebar-collapsed");
+        closeMobileNav();
+      } else {
+        closeMobileNav();
+      }
+    };
+
+    els.sidebarToggle?.setAttribute("aria-controls", "sidebarNav");
+    els.sidebarToggle?.setAttribute("aria-expanded", "false");
+
+    els.sidebarToggle?.addEventListener("click", () => {
+      if (mobileQuery.matches) {
+        const isOpen = document.body.classList.toggle("mobile-nav-open");
+        els.sidebarToggle.setAttribute("aria-expanded", String(isOpen));
+        els.sidebarToggle.setAttribute(
+          "aria-label",
+          isOpen ? "Cerrar panel de atajos" : "Abrir panel de atajos"
+        );
+        return;
+      }
+
+      document.body.classList.toggle("sidebar-collapsed");
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!mobileQuery.matches || !document.body.classList.contains("mobile-nav-open")) return;
+      if (event.target.closest(".sidebar")) return;
+      closeMobileNav();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeMobileNav();
+    });
+
+    mobileQuery.addEventListener?.("change", syncSidebarMode);
+    syncSidebarMode();
+  }
+
+  // Estado del formulario "Nueva Cotización" — es independiente del precio
+  // final hasta que el usuario decide usarlo (ver quoteState.estimatedCLP).
+  const quoteState = {
+    estimatedCLP: null,
+    estimateSnapshot: null, // "usd|multiplier|dolar" al momento del último cálculo — detecta cuándo el estimado quedó desactualizado
+    finalPriceCLP: null,
+    dolarSource: "api", // "api" | "stored" | "manual"
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Toast                                                              */
+  /* ---------------------------------------------------------------- */
+
+  let toastTimeout = null;
+  function showToast(message) {
+    if (!els.toast) {
+      console.warn("Toast no disponible, mensaje:", message);
+      return;
+    }
+    els.toast.textContent = message;
+    els.toast.classList.add("show");
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => els.toast.classList.remove("show"), 2200);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Validación de campos                                                */
+  /* --------------------------------------------------------------------
+     Marca visualmente un input/textarea como inválido (borde rojo) sin
+     bloquear la escritura. Se usa antes de guardar una cotización, y en
+     el estimador para USD/multiplicador/dólar.
+     ---------------------------------------------------------------- */
+
+  function setFieldInvalid(inputEl, isInvalid) {
+    const shell = inputEl.closest(".input-shell") || inputEl.closest(".textarea-shell");
+    if (!shell) return;
+    shell.classList.toggle("input-shell--invalid", isInvalid && shell.classList.contains("input-shell"));
+    shell.classList.toggle("textarea-shell--invalid", isInvalid && shell.classList.contains("textarea-shell"));
+  }
+
+  function clearQuoteFieldErrors() {
+    [
+      els.quoteClientNameInput,
+      els.quoteDescriptionInput,
+      els.quoteQuantityInput,
+      els.quoteFinalPriceInput,
+      els.quoteUsdInput,
+      els.quoteMultiplierInput,
+      els.quoteDolarInput,
+    ].forEach((el) => setFieldInvalid(el, false));
+  }
+
+  /**
+   * Valida el formulario completo antes de guardar. Devuelve { valid, firstErrorMessage }.
+   * Marca todos los campos inválidos a la vez (no solo el primero), para que
+   * el usuario vea de un vistazo todo lo que falta corregir.
+   */
+  function validateQuoteForm() {
+    const errors = [];
+
+    const clientNameOk = els.quoteClientNameInput.value.trim() !== "";
+    setFieldInvalid(els.quoteClientNameInput, !clientNameOk);
+    if (!clientNameOk) errors.push("El nombre del cliente es obligatorio");
+
+    const descriptionOk = els.quoteDescriptionInput.value.trim() !== "";
+    setFieldInvalid(els.quoteDescriptionInput, !descriptionOk);
+    if (!descriptionOk) errors.push("La descripción del trabajo es obligatoria");
+
+    const quantityOk = utils.isPositiveInteger(els.quoteQuantityInput.value);
+    setFieldInvalid(els.quoteQuantityInput, !quantityOk);
+    if (!quantityOk) errors.push("La cantidad debe ser un número entero mayor o igual a 1");
+
+    const finalPriceOk = utils.isPositiveNumber(quoteState.finalPriceCLP);
+    setFieldInvalid(els.quoteFinalPriceInput, !finalPriceOk);
+    if (!finalPriceOk) errors.push("El precio final debe ser mayor a 0");
+
+    return { valid: errors.length === 0, firstErrorMessage: errors[0] };
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Modal de confirmación reutilizable                                  */
+  /* --------------------------------------------------------------------
+     Reemplaza a confirm() del navegador. Uso:
+       showConfirmModal({
+         title: "Cancelar trabajo",
+         message: "¿Seguro que quieres cancelar K3D-0012? Esta acción no se puede deshacer.",
+         confirmLabel: "Cancelar trabajo",
+         onConfirm: () => { ... },
+         onCancel: () => { ... }, // opcional
+       });
+     ---------------------------------------------------------------- */
+
+  let confirmModalHandlers = null;
+
+  function showConfirmModal({ title, message, confirmLabel = "Confirmar", onConfirm, onCancel }) {
+    els.confirmModalTitle.textContent = title;
+    els.confirmModalMessage.textContent = message;
+    els.confirmModalConfirmBtn.textContent = confirmLabel;
+    els.confirmModalOverlay.hidden = false;
+    confirmModalHandlers = { onConfirm, onCancel };
+    els.confirmModalConfirmBtn.focus();
+  }
+
+  function hideConfirmModal({ confirmed }) {
+    els.confirmModalOverlay.hidden = true;
+    const handlers = confirmModalHandlers;
+    confirmModalHandlers = null;
+    if (!handlers) return;
+    if (confirmed) handlers.onConfirm?.();
+    else handlers.onCancel?.();
+  }
+
+  function initConfirmModal() {
+    els.confirmModalConfirmBtn.addEventListener("click", () => hideConfirmModal({ confirmed: true }));
+    els.confirmModalCancelBtn.addEventListener("click", () => hideConfirmModal({ confirmed: false }));
+    els.confirmModalOverlay.addEventListener("click", (event) => {
+      if (event.target === els.confirmModalOverlay) hideConfirmModal({ confirmed: false });
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !els.confirmModalOverlay.hidden) hideConfirmModal({ confirmed: false });
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Navegación entre vistas (sidebar)                                   */
+  /* ---------------------------------------------------------------- */
+
+  function switchView(viewName) {
+    els.navItems.forEach((item) => item.classList.toggle("is-active", item.dataset.view === viewName));
+    els.views.forEach((view) => view.classList.toggle("is-active", view.dataset.view === viewName));
+
+    // Refrescar datos al entrar a cada vista, por si cambiaron en otra.
+    if (viewName === "dashboard") { renderDashboard(); refreshActiveSearchIfNeeded(); }
+    if (viewName === "jobs") renderJobsView();
+    if (viewName === "history") renderHistoryView();
+  }
+
+  function initNavigation() {
+    els.navItems.forEach((item) => {
+      item.addEventListener("click", () => {
+        if (item.disabled) return;
+        switchView(item.dataset.view);
+        if (window.matchMedia("(max-width: 860px)").matches) {
+          document.body.classList.remove("mobile-nav-open");
+          els.sidebarToggle?.setAttribute("aria-expanded", "false");
+          els.sidebarToggle?.setAttribute("aria-label", "Abrir panel de atajos");
+        }
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Tarjeta de trabajo reutilizable (dashboard, búsqueda, trabajos,    */
+  /* historial)                                                          */
+  /* ---------------------------------------------------------------- */
+
+  /**
+   * Crea el elemento DOM de una tarjeta de trabajo.
+   * `interactive: true` agrega el selector de estado y el botón de eliminar
+   * (usado en "Trabajos" e "Historial").
+   */
+  function createJobCard(order, { interactive = false } = {}) {
+    const statusInfo = orders.getStatusInfo(order.status);
+    const card = document.createElement("article");
+    card.className = "job-card";
+
+    const badge = interactive
+      ? `
+        <select class="status-select" data-order-id="${order.id}"
+          style="--status-color: ${statusInfo.color}">
+          ${orders.STATUSES.map(
+        (s) => `<option value="${s.key}" ${s.key === order.status ? "selected" : ""}>${s.label}</option>`
+      ).join("")}
+        </select>`
+      : `<span class="status-badge" style="--status-color: ${statusInfo.color}">${statusInfo.label}</span>`;
+
+    const deleteButton = interactive
+      ? `<button type="button" class="job-card__delete" title="Eliminar trabajo" aria-label="Eliminar trabajo">✕</button>`
+      : "";
+
+    card.innerHTML = `
+      <div class="job-card__top">
+        <span class="job-card__id">${order.id}</span>
+        <div class="job-card__top-actions">
+          ${badge}
+          ${deleteButton}
+        </div>
+      </div>
+      <h3 class="job-card__client">${utils.escapeHtml(order.client?.name || "Sin nombre")}</h3>
+      <p class="job-card__description">${utils.escapeHtml(utils.truncate(order.job?.description || "Sin descripción", 70))}</p>
+      <div class="job-card__bottom">
+        <span class="job-card__price">${utils.formatCLP(order.pricing?.finalPrice || 0)}</span>
+        <span class="job-card__date">${utils.formatDate(order.createdAt)}</span>
+      </div>
+    `;
+
+    if (interactive) {
+      const select = card.querySelector(".status-select");
+      const previousValue = order.status;
+
+      select.addEventListener("change", (event) => {
+        const newStatus = event.target.value;
+
+        const applyStatusChange = () => {
+          try {
+            orders.updateStatus(order.id, newStatus);
+            showToast(`Estado actualizado a ${orders.getStatusInfo(newStatus).label}`);
+            refreshListViews();
+          } catch (error) {
+            console.error("Error actualizando el estado:", error);
+            showToast("No se pudo actualizar el estado");
+            select.value = previousValue;
+          }
+        };
+
+        // Cambiar a "cancelado" es una acción destructiva — se confirma antes.
+        if (newStatus === "cancelado") {
+          showConfirmModal({
+            title: "Cancelar trabajo",
+            message: `¿Confirmas cancelar el trabajo ${order.id} (${order.client?.name || "sin nombre"})? Esta acción no se puede deshacer.`,
+            confirmLabel: "Cancelar trabajo",
+            onConfirm: applyStatusChange,
+            onCancel: () => {
+              select.value = previousValue; // revertir el <select> visualmente
+            },
+          });
+          return;
+        }
+
+        applyStatusChange();
+      });
+
+      card.querySelector(".job-card__delete").addEventListener("click", () => {
+        showConfirmModal({
+          title: "Eliminar trabajo",
+          message: `¿Confirmas eliminar el trabajo ${order.id} (${order.client?.name || "sin nombre"})? Esta acción no se puede deshacer.`,
+          confirmLabel: "Eliminar trabajo",
+          onConfirm: () => {
+            try {
+              orders.remove(order.id);
+              showToast(`Trabajo ${order.id} eliminado`);
+              refreshListViews();
+            } catch (error) {
+              console.error("Error eliminando el trabajo:", error);
+              showToast("No se pudo eliminar el trabajo");
+            }
+          },
+        });
+      });
+    }
+
+    return card;
+  }
+
+  /** Vuelve a pintar todas las vistas que muestran listas de trabajos, tras
+   *  un cambio de estado o una eliminación (sin importar desde cuál se disparó). */
+  function refreshListViews() {
+    renderJobsView();
+    renderHistoryView();
+    renderDashboard();
+    refreshActiveSearchIfNeeded();
+  }
+
+  /** Si el buscador global tiene una búsqueda activa, la vuelve a correr —
+   *  evita que la tarjeta de un trabajo eliminado o con estado viejo quede
+   *  pegada en los resultados hasta que el usuario vuelva a escribir. */
+  function refreshActiveSearchIfNeeded() {
+    if (els.globalSearchInput.value.trim() !== "") {
+      renderSearchResults(els.globalSearchInput.value);
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Dashboard                                                           */
+  /* ---------------------------------------------------------------- */
+
+  function renderMetrics() {
+    const m = dashboard.computeMetrics();
+    const cards = [
+      { label: "Cotizaciones pendientes", value: m.pendingQuotes, icon: "✎" },
+      { label: "Trabajos en impresión", value: m.printing, icon: "⏱" },
+      { label: "Listos para entregar", value: m.readyForDelivery, icon: "▤" },
+      { label: "Entregados este mes", value: m.deliveredThisMonth, icon: "✓" },
+      { label: "Ingresos del mes", value: utils.formatCLP(m.incomeThisMonth), icon: "$", isCurrency: true },
+    ];
+
+    els.metricsGrid.innerHTML = cards
+      .map(
+        (c) => `
+        <div class="metric-card ${c.isCurrency ? "metric-card--accent" : ""}">
+          <span class="metric-card__icon">${c.icon}</span>
+          <span class="metric-card__value">${c.value}</span>
+          <span class="metric-card__label">${c.label}</span>
+        </div>`
+      )
+      .join("");
+  }
+
+  function renderLatestJobs() {
+    const latest = dashboard.getLatestOrders(4);
+    els.latestJobsGrid.innerHTML = "";
+
+    if (latest.length === 0) {
+      els.latestJobsGrid.innerHTML = `<p class="empty-state">Todavía no hay trabajos guardados.</p>`;
+      return;
+    }
+
+    latest.forEach((order) => els.latestJobsGrid.appendChild(createJobCard(order)));
+  }
+
+  function renderActivity() {
+    const activity = dashboard.getRecentActivity(6);
+    els.activityList.innerHTML = "";
+
+    if (activity.length === 0) {
+      els.activityList.innerHTML = `<li class="activity-item activity-item--empty">Sin actividad todavía.</li>`;
+      return;
+    }
+
+    activity.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "activity-item";
+      li.innerHTML = `
+        <span class="activity-item__dot" style="background:${item.statusColor}"></span>
+        <span class="activity-item__text"><strong>${item.id}</strong> · ${utils.escapeHtml(item.clientName)} — ${item.statusLabel}</span>
+        <span class="activity-item__time">${utils.formatDateTime(item.timestamp)}</span>
+      `;
+      els.activityList.appendChild(li);
+    });
+  }
+
+  function renderDashboard() {
+    renderMetrics();
+    renderLatestJobs();
+    renderActivity();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Buscador global                                                     */
+  /* ---------------------------------------------------------------- */
+
+  function renderSearchResults(query) {
+    const trimmed = query.trim();
+
+    if (trimmed === "") {
+      els.searchResults.hidden = true;
+      els.dashboardContent.hidden = false;
+      return;
+    }
+
+    els.dashboardContent.hidden = true;
+    els.searchResults.hidden = false;
+
+    const results = orders.search(trimmed);
+    els.searchResultsGrid.innerHTML = "";
+
+    if (results.length === 0) {
+      els.searchResultsGrid.hidden = true;
+      els.searchEmptyState.hidden = false;
+      els.searchResultsCount.textContent = `Sin resultados para "${trimmed}"`;
+      return;
+    }
+
+    els.searchResultsGrid.hidden = false;
+    els.searchEmptyState.hidden = true;
+    els.searchResultsCount.textContent = `${results.length} resultado${results.length === 1 ? "" : "s"} para "${trimmed}"`;
+
+    results.forEach((order) => els.searchResultsGrid.appendChild(createJobCard(order)));
+  }
+
+  function initGlobalSearch() {
+    const handleInput = utils.debounce((event) => renderSearchResults(event.target.value), 150);
+    els.globalSearchInput.addEventListener("input", handleInput);
+
+    els.clearSearchBtn.addEventListener("click", () => {
+      els.globalSearchInput.value = "";
+      renderSearchResults("");
+      els.globalSearchInput.focus();
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Nueva Cotización — conversor/estimador (columna centro)             */
+  /* ---------------------------------------------------------------- */
+
+  async function fetchDolarIntoQuoteForm() {
+    setFxStatus("loading", "Consultando dólar observado…");
+    els.quoteErrorBanner.hidden = true;
+
+    try {
+      const valorDolar = await calculator.fetchDolarObservado();
+
+      // Éxito: se usa el valor fresco y se guarda como respaldo para la
+      // próxima vez que la API falle.
+      K3D.storage.setLastValidDolar(valorDolar);
+      els.quoteDolarInput.value = valorDolar.toFixed(2);
+      els.quoteDolarHint.textContent = "Obtenido automáticamente desde mindicador.cl";
+      setFxStatus("ok", `Dólar observado: ${utils.formatCLP(valorDolar)}`);
+      setDolarSource("api");
+      markEstimateStaleIfNeeded(); // el dólar cambió: si ya había un estimado, queda desactualizado
+    } catch (error) {
+      console.error("Error obteniendo el dólar observado:", error);
+
+      // Falla la API: nunca se borra el último valor válido. Si existe uno
+      // guardado, se usa como respaldo (dejando claro que es un valor
+      // almacenado, no uno fresco); si no existe ninguno, recién ahí se pide
+      // ingreso manual.
+      const stored = K3D.storage.getLastValidDolar();
+
+      if (stored) {
+        els.quoteDolarInput.value = stored.value.toFixed(2);
+        els.quoteDolarHint.textContent = `Sin conexión — usando el último valor guardado (${utils.formatDateTime(stored.timestamp)})`;
+        setFxStatus("error", "No se pudo actualizar el dólar. Usando el último valor guardado.");
+        setDolarSource("stored");
+        markEstimateStaleIfNeeded();
+      } else {
+        els.quoteDolarInput.value = "";
+        els.quoteDolarInput.placeholder = "Ingresa el valor manualmente";
+        els.quoteDolarHint.textContent = "No se pudo obtener el valor automático. Ingrésalo tú mismo.";
+        setFxStatus("error", "No se pudo obtener el dólar automáticamente");
+        setDolarSource("manual");
+      }
+
+      els.quoteErrorBanner.hidden = false;
+    }
+  }
+
+  /** Actualiza el badge "automático / almacenado / manual" junto al campo del dólar. */
+  function setDolarSource(source) {
+    quoteState.dolarSource = source;
+    const labels = { api: "automático", stored: "almacenado", manual: "manual" };
+    els.quoteDolarSourceBadge.textContent = labels[source] || "manual";
+    els.quoteDolarSourceBadge.dataset.source = source;
+  }
+
+  function setFxStatus(stateName, text) {
+    els.quoteFxStatus.dataset.state = stateName;
+    els.quoteFxStatusText.textContent = text;
+  }
+
+  function handleEstimate(event) {
+    event.preventDefault();
+
+    const usd = parseFloat(els.quoteUsdInput.value);
+    const multiplier = parseFloat(els.quoteMultiplierInput.value);
+    const dolar = parseFloat(els.quoteDolarInput.value);
+
+    const usdOk = utils.isPositiveNumber(usd);
+    const multiplierOk = utils.isPositiveNumber(multiplier);
+    const dolarOk = utils.isPositiveNumber(dolar);
+
+    setFieldInvalid(els.quoteUsdInput, !usdOk);
+    setFieldInvalid(els.quoteMultiplierInput, !multiplierOk);
+    setFieldInvalid(els.quoteDolarInput, !dolarOk);
+
+    if (!usdOk) { showToast("Ingresa un precio Bambu Studio válido (mayor a 0)"); els.quoteUsdInput.focus(); return; }
+    if (!multiplierOk) { showToast("Ingresa un multiplicador válido (mayor a 0)"); els.quoteMultiplierInput.focus(); return; }
+    if (!dolarOk) { showToast("Ingresa un valor de dólar válido (mayor a 0)"); els.quoteDolarInput.focus(); return; }
+
+    const estimated = calculator.estimate(usd, multiplier, dolar);
+    quoteState.estimatedCLP = estimated;
+    quoteState.estimateSnapshot = getEstimateInputsSnapshot();
+
+    els.quoteEstimateValue.textContent = utils.formatCLP(estimated);
+    els.quoteEstimateBreakdown.innerHTML =
+      `US$${usd.toFixed(2)} <span class="op">×</span> ${multiplier} <span class="op">×</span> ${utils.formatCLP(dolar)}`;
+
+    els.quoteEstimateContainer.classList.remove("estimate--stale");
+    els.quoteUseAsFinalBtn.disabled = false;
+  }
+
+  /** Snapshot de los 3 inputs que determinan el estimado — se usa para detectar cambios posteriores. */
+  function getEstimateInputsSnapshot() {
+    return `${els.quoteUsdInput.value}|${els.quoteMultiplierInput.value}|${els.quoteDolarInput.value}`;
+  }
+
+  /**
+   * Si ya existe un estimado calculado y el usuario sigue editando USD,
+   * multiplicador o dólar, el estimado queda visualmente "desactualizado"
+   * y no se puede usar como precio final hasta volver a presionar
+   * "Calcular estimado". Esto evita usar por error un valor que ya no
+   * corresponde a los inputs actuales.
+   */
+  function markEstimateStaleIfNeeded() {
+    if (quoteState.estimatedCLP == null) return; // todavía no se ha calculado nada
+
+    const isStale = getEstimateInputsSnapshot() !== quoteState.estimateSnapshot;
+    els.quoteEstimateContainer.classList.toggle("estimate--stale", isStale);
+    els.quoteUseAsFinalBtn.disabled = isStale;
+  }
+
+  /** Única vía en que el estimador puede tocar el precio final — requiere clic explícito. */
+  function handleUseAsFinal() {
+    if (quoteState.estimatedCLP == null) return;
+    const rounded = Math.round(quoteState.estimatedCLP);
+    els.quoteFinalPriceInput.value = rounded;
+    syncFinalPriceFromInput();
+    showToast("Precio final actualizado");
+  }
+
+  function handleMultiplierChipClick(event) {
+    els.quoteMultiplierInput.value = event.currentTarget.dataset.multiplier;
+    markActiveChip(els.quoteMultiplierChips, els.quoteMultiplierInput.value);
+    markEstimateStaleIfNeeded();
+  }
+
+  function markActiveChip(chipList, currentValue) {
+    const current = parseFloat(currentValue);
+    chipList.forEach((chip) => {
+      chip.classList.toggle("is-active", parseFloat(chip.dataset.multiplier) === current);
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Nueva Cotización — precio final (columna derecha)                    */
+  /* ---------------------------------------------------------------- */
+
+  function syncFinalPriceFromInput() {
+    const raw = els.quoteFinalPriceInput.value;
+    const isValid = utils.isPositiveNumber(raw);
+    quoteState.finalPriceCLP = isValid ? parseFloat(raw) : null;
+
+    // Solo se marca como error visual si el usuario ya escribió algo inválido;
+    // el campo vacío al inicio no debe verse "en error" todavía.
+    setFieldInvalid(els.quoteFinalPriceInput, raw.trim() !== "" && !isValid);
+
+    renderQuoteBreakdown(isValid ? quoteState.finalPriceCLP : null);
+
+    els.quoteRoundBtn.disabled = !isValid;
+    els.quoteCopyBtn.disabled = !isValid;
+    els.quoteExportPdfBtn.disabled = !isValid;
+    els.quoteSaveBtn.disabled = !isValid;
+  }
+
+  function renderQuoteBreakdown(total) {
+    if (total == null) {
+      els.quoteBreakdownTotal.textContent = "$0";
+      els.quoteBreakdownAbono.textContent = "$0";
+      els.quoteBreakdownSaldo.textContent = "$0";
+      return;
+    }
+    const abono = total / 2;
+    els.quoteBreakdownTotal.textContent = utils.formatCLP(total);
+    els.quoteBreakdownAbono.textContent = utils.formatCLP(abono);
+    els.quoteBreakdownSaldo.textContent = utils.formatCLP(total - abono);
+  }
+
+  function handleRoundFinal() {
+    if (quoteState.finalPriceCLP == null) return;
+    const commercial = utils.roundToCommercialPrice(quoteState.finalPriceCLP);
+    els.quoteFinalPriceInput.value = commercial;
+    syncFinalPriceFromInput();
+    showToast(`Redondeado a ${utils.formatCLP(commercial)}`);
+  }
+
+  async function handleCopyFinal() {
+    if (quoteState.finalPriceCLP == null) return;
+    const text = utils.formatCLP(quoteState.finalPriceCLP);
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Precio copiado al portapapeles");
+    } catch (error) {
+      console.error("Error al copiar:", error);
+      showToast("No se pudo copiar. Copia el valor manualmente.");
+    }
+  }
+
+  /** Arma el objeto "order" en memoria a partir del formulario actual (no lo guarda). */
+  function buildOrderFromQuoteForm(existingId) {
+    return {
+      id: existingId || null,
+      status: "cotizado",
+      client: {
+        name: els.quoteClientNameInput.value.trim() || "—",
+        contact: els.quoteClientContactInput.value.trim() || "—",
+      },
+      job: {
+        description: els.quoteDescriptionInput.value.trim() || "—",
+        material: els.quoteMaterialInput.value.trim() || "—",
+        color: els.quoteColorInput.value.trim() || "—",
+        quantity: els.quoteQuantityInput.value.trim() || "1",
+        estimatedTime: els.quoteEstimatedTimeInput.value.trim() || "—",
+        notes: els.quoteNotesInput.value.trim() || "",
+      },
+      pricing: {
+        finalPrice: quoteState.finalPriceCLP,
+      },
+    };
+  }
+
+  function handleExportQuotePdf() {
+    if (quoteState.finalPriceCLP == null) {
+      showToast("Ingresa un precio final antes de exportar");
+      setFieldInvalid(els.quoteFinalPriceInput, true);
+      return;
+    }
+
+    setButtonLoading(els.quoteExportPdfBtn, true, "Generando…");
+    try {
+      pdf.exportQuotationPdf(buildOrderFromQuoteForm(), els.logoImg);
+      showToast("Cotización PDF exportada correctamente");
+    } catch (error) {
+      console.error(error);
+      showToast("Error al generar el PDF");
+    } finally {
+      setButtonLoading(els.quoteExportPdfBtn, false, "Exportar cotización PDF");
+    }
+  }
+
+  function handleSaveQuote() {
+    const { valid, firstErrorMessage } = validateQuoteForm();
+
+    if (!valid) {
+      showToast(firstErrorMessage);
+      return;
+    }
+
+    setButtonLoading(els.quoteSaveBtn, true, "Guardando…");
+    try {
+      const orderData = buildOrderFromQuoteForm();
+      delete orderData.id; // lo genera storage.js
+      const saved = orders.create(orderData);
+
+      showToast(`Cotización ${saved.id} creada correctamente`);
+      resetQuoteForm(); // ya deja quoteSaveBtn deshabilitado (formulario vacío)
+      renderDashboard();
+    } catch (error) {
+      console.error("Error guardando la cotización:", error);
+      showToast("No se pudo guardar el trabajo");
+    } finally {
+      // Siempre se restaura el texto del botón, tanto si se guardó bien
+      // (resetQuoteForm ya lo dejó deshabilitado) como si falló (sigue
+      // habilitado con los datos que el usuario ya había escrito).
+      setButtonLoading(els.quoteSaveBtn, false, "Guardar cotización");
+    }
+  }
+
+  /**
+   * Alterna un pequeño estado de carga visual en un botón (clase + texto).
+   * A propósito NO toca `disabled`: cada flujo (validación, reset del
+   * formulario) es responsable de dejar el botón habilitado/deshabilitado
+   * según corresponda — mezclar ambas cosas aquí generaba botones que
+   * quedaban bloqueados después de guardar.
+   */
+  function setButtonLoading(buttonEl, isLoading, label) {
+    buttonEl.classList.toggle("is-loading", isLoading);
+    if (label) buttonEl.textContent = label;
+  }
+
+  function resetQuoteForm() {
+    els.quoteClientNameInput.value = "";
+    els.quoteClientContactInput.value = "";
+    els.quoteMaterialInput.value = "";
+    els.quoteColorInput.value = "";
+    els.quoteQuantityInput.value = "1";
+    els.quoteEstimatedTimeInput.value = "";
+    els.quoteDescriptionInput.value = "";
+    els.quoteNotesInput.value = "";
+
+    els.quoteUsdInput.value = "";
+    els.quoteEstimateValue.textContent = "$0";
+    els.quoteEstimateBreakdown.textContent = "Ingresa los valores y presiona «Calcular estimado»";
+    els.quoteEstimateContainer.classList.remove("estimate--stale");
+    els.quoteUseAsFinalBtn.disabled = true;
+    quoteState.estimatedCLP = null;
+    quoteState.estimateSnapshot = null;
+
+    // El multiplicador vuelve al valor por defecto — el dólar NO se toca,
+    // para no obligar a re-consultar la API en cada cotización nueva.
+    els.quoteMultiplierInput.value = calculator.DEFAULT_MULTIPLIER;
+    markActiveChip(els.quoteMultiplierChips, calculator.DEFAULT_MULTIPLIER);
+
+    els.quoteFinalPriceInput.value = "";
+    quoteState.finalPriceCLP = null;
+    renderQuoteBreakdown(null);
+    els.quoteRoundBtn.disabled = true;
+    els.quoteCopyBtn.disabled = true;
+    els.quoteExportPdfBtn.disabled = true;
+    els.quoteSaveBtn.disabled = true;
+
+    clearQuoteFieldErrors();
+    els.quoteClientNameInput.focus();
+  }
+
+  function initNewQuoteView() {
+    els.quoteMultiplierInput.value = calculator.DEFAULT_MULTIPLIER;
+    markActiveChip(els.quoteMultiplierChips, calculator.DEFAULT_MULTIPLIER);
+    renderQuoteBreakdown(null);
+
+    els.quoteForm.addEventListener("submit", handleEstimate);
+    els.quoteRefreshFx.addEventListener("click", fetchDolarIntoQuoteForm);
+    els.quoteUseAsFinalBtn.addEventListener("click", handleUseAsFinal);
+    els.quoteMultiplierChips.forEach((chip) => chip.addEventListener("click", handleMultiplierChipClick));
+    els.quoteMultiplierInput.addEventListener("input", () => {
+      markActiveChip(els.quoteMultiplierChips, els.quoteMultiplierInput.value);
+      markEstimateStaleIfNeeded();
+    });
+
+    // Cambiar USD o dólar a mano también invalida el estimado ya calculado.
+    els.quoteUsdInput.addEventListener("input", markEstimateStaleIfNeeded);
+    els.quoteDolarInput.addEventListener("input", () => {
+      markEstimateStaleIfNeeded();
+      // Si el usuario escribe el dólar a mano, deja de ser un valor
+      // automático/almacenado — se marca "manual" de inmediato.
+      setDolarSource("manual");
+    });
+
+    els.quoteFinalPriceInput.addEventListener("input", syncFinalPriceFromInput);
+    els.quoteRoundBtn.addEventListener("click", handleRoundFinal);
+    els.quoteCopyBtn.addEventListener("click", handleCopyFinal);
+    els.quoteExportPdfBtn.addEventListener("click", handleExportQuotePdf);
+    els.quoteSaveBtn.addEventListener("click", handleSaveQuote);
+
+    fetchDolarIntoQuoteForm();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Trabajos                                                             */
+  /* ---------------------------------------------------------------- */
+
+  function renderJobsView() {
+    const all = orders.getAll();
+    els.jobsGrid.innerHTML = "";
+
+    if (all.length === 0) {
+      els.jobsGrid.hidden = true;
+      els.jobsEmptyState.hidden = false;
+      return;
+    }
+
+    els.jobsGrid.hidden = false;
+    els.jobsEmptyState.hidden = true;
+    all.forEach((order) => els.jobsGrid.appendChild(createJobCard(order, { interactive: true })));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Historial                                                            */
+  /* ---------------------------------------------------------------- */
+
+  function renderHistoryView() {
+    const query = els.historySearchInput.value;
+    const date = els.historyDateInput.value;
+    const results = orders.filterHistory(query, date);
+
+    els.historyGrid.innerHTML = "";
+
+    if (results.length === 0) {
+      els.historyGrid.hidden = true;
+      els.historyEmptyState.hidden = false;
+      return;
+    }
+
+    els.historyGrid.hidden = false;
+    els.historyEmptyState.hidden = true;
+    results.forEach((order) => els.historyGrid.appendChild(createJobCard(order, { interactive: true })));
+  }
+
+  function initHistoryView() {
+    const handleFilter = utils.debounce(renderHistoryView, 150);
+    els.historySearchInput.addEventListener("input", handleFilter);
+    els.historyDateInput.addEventListener("change", renderHistoryView);
+    els.historyClearBtn.addEventListener("click", () => {
+      els.historySearchInput.value = "";
+      els.historyDateInput.value = "";
+      renderHistoryView();
+    });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Init general                                                         */
+  /* ---------------------------------------------------------------- */
+
+  function init() {
+    // Si algún futuro cambio de HTML rompe un id esperado, esto evita que
+    // la app quede en blanco sin explicación: al menos se ve el error en
+    // consola y, si el toast ya está disponible, un aviso visible.
+    try {
+      initSidebarToggle();
+      initNavigation();
+      initGlobalSearch();
+      initConfirmModal();
+      initNewQuoteView();
+      initHistoryView();
+      renderDashboard();
+    } catch (error) {
+      console.error("Error inicializando la app Kraken 3D:", error);
+      showToast("Ocurrió un error al iniciar la app. Revisa la consola (F12).");
+    }
+  }
+
+  return { init, showToast };
+})();

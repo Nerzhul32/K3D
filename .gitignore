@@ -1,0 +1,9 @@
+# Archivos de sistema y carpetas temporales
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Archivos de exportación generados (PDFs)
+exports/*.pdf
+backup/*.pdf
+*.log

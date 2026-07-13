@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kraken 3D · Panel interno</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- jsPDF (CDN) — usado por "Exportar cotización PDF". Para trabajar sin
+     internet, descarga jspdf.umd.min.js y apunta el src a una copia local. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+
+<body>
+
+  <div class="app-shell">
+
+    <!-- ============================================================= -->
+    <!-- SIDEBAR                                                          -->
+    <!-- ============================================================= -->
+    <aside class="sidebar">
+      <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Abrir panel de atajos"
+        aria-expanded="false" aria-controls="sidebarNav">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+      <div class="sidebar__brand">
+        <!--
+          LOGO — reemplaza fácilmente la imagen de marca:
+          sustituye assets/logo-placeholder.svg, o cambia el src de #logoImg.
+          Recomendado: imagen cuadrada, fondo transparente, mínimo 256x256px.
+        -->
+        <img id="logoImg" class="sidebar__logo" src="assets/logo/Kraken3D.svg" alt="Logo Kraken 3D">
+        <div class="sidebar__brand-text">
+          <div class="sidebar__brand-name">Kraken 3D<span class="dot">.</span></div>
+          <div class="sidebar__brand-tag">Panel interno</div>
+        </div>
+      </div>
+
+      <nav class="sidebar__nav" id="sidebarNav" aria-label="Atajos principales">
+        <button type="button" class="nav-item is-active" data-view="dashboard">
+          <span class="nav-item__icon" aria-hidden="true">▣</span> Dashboard
+        </button>
+        <button type="button" class="nav-item" data-view="new-quote">
+          <span class="nav-item__icon" aria-hidden="true">✦</span> Nueva Cotización
+        </button>
+        <button type="button" class="nav-item" data-view="jobs">
+          <span class="nav-item__icon" aria-hidden="true">▤</span> Trabajos
+        </button>
+        <button type="button" class="nav-item" data-view="history">
+          <span class="nav-item__icon" aria-hidden="true">◷</span> Historial
+        </button>
+        <button type="button" class="nav-item nav-item--disabled" data-view="settings" disabled title="Próximamente">
+          <span class="nav-item__icon" aria-hidden="true">⚙</span> Configuración
+        </button>
+      </nav>
+
+      <div class="sidebar__footer">Kraken 3D · uso interno</div>
+    </aside>
+
+    <!-- ============================================================= -->
+    <!-- CONTENIDO PRINCIPAL                                              -->
+    <!-- ============================================================= -->
+    <main class="main">
+
+      <!-- ========================= DASHBOARD ========================= -->
+      <section class="view is-active" id="view-dashboard" data-view="dashboard">
+        <header class="view__header">
+          <div>
+            <h1>Dashboard</h1>
+            <p class="view__subtitle">Resumen de tu operación</p>
+          </div>
+
+          <!-- Buscador global -->
+          <div class="global-search">
+            <span class="global-search__icon" aria-hidden="true">⌕</span>
+            <input type="text" id="globalSearchInput"
+              placeholder="Buscar por cliente, ID, descripción, material o estado…" autocomplete="off">
+          </div>
+        </header>
+
+        <!-- Resultados de búsqueda — reemplazan el contenido normal del
+             dashboard mientras haya texto en el buscador. -->
+        <div class="search-results" id="searchResults" hidden>
+          <div class="search-results__header">
+            <span id="searchResultsCount"></span>
+            <button type="button" class="link-btn" id="clearSearchBtn">Limpiar búsqueda ✕</button>
+          </div>
+          <div class="job-grid" id="searchResultsGrid"></div>
+          <p class="empty-state" id="searchEmptyState" hidden>No se encontraron trabajos relacionados.</p>
+        </div>
+
+        <!-- Contenido normal del dashboard -->
+        <div class="dashboard-content" id="dashboardContent">
+          <div class="metrics-grid" id="metricsGrid"></div>
+
+          <div class="dashboard-columns">
+            <section class="panel">
+              <h2 class="panel__title">Últimos trabajos</h2>
+              <div class="job-grid job-grid--compact" id="latestJobsGrid"></div>
+            </section>
+
+            <section class="panel">
+              <h2 class="panel__title">Actividad reciente</h2>
+              <ul class="activity-list" id="activityList"></ul>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================= NUEVA COTIZACIÓN ========================= -->
+      <section class="view" id="view-new-quote" data-view="new-quote">
+        <header class="view__header">
+          <div>
+            <h1>Nueva Cotización</h1>
+            <p class="view__subtitle">Cliente, estimador y precio final.</p>
+          </div>
+        </header>
+
+        <div class="workspace">
+
+          <!-- 1) INFORMACIÓN DEL CLIENTE — solo se usa en el PDF -->
+          <section class="card card--client">
+            <h2 class="card__title">Información del cliente</h2>
+            <p class="card__subtitle">Se incluye en el PDF exportado</p>
+
+            <div class="details-grid">
+              <div class="field">
+                <label for="quoteClientNameInput">Nombre del cliente</label>
+                <div class="input-shell"><input type="text" id="quoteClientNameInput" placeholder="Ej: Juan Pérez"
+                    autocomplete="off"></div>
+              </div>
+              <div class="field">
+                <label for="quoteClientContactInput">Contacto</label>
+                <div class="input-shell"><input type="text" id="quoteClientContactInput" placeholder="Email o teléfono"
+                    autocomplete="off"></div>
+              </div>
+              <div class="field">
+                <label for="quoteMaterialInput">Material</label>
+                <div class="input-shell"><input type="text" id="quoteMaterialInput" placeholder="Ej: PLA, PETG, ABS"
+                    autocomplete="off"></div>
+              </div>
+              <div class="field">
+                <label for="quoteColorInput">Color</label>
+                <div class="input-shell"><input type="text" id="quoteColorInput" placeholder="Ej: Negro"
+                    autocomplete="off"></div>
+              </div>
+              <div class="field">
+                <label for="quoteQuantityInput">Cantidad</label>
+                <div class="input-shell"><input type="number" id="quoteQuantityInput" min="1" step="1" value="1"
+                    inputmode="numeric" autocomplete="off"></div>
+              </div>
+              <div class="field">
+                <label for="quoteEstimatedTimeInput">Tiempo estimado</label>
+                <div class="input-shell"><input type="text" id="quoteEstimatedTimeInput" placeholder="Ej: 2-3 días"
+                    autocomplete="off"></div>
+              </div>
+            </div>
+
+            <div class="field field--description">
+              <label for="quoteDescriptionInput">Descripción del trabajo</label>
+              <div class="textarea-shell">
+                <textarea id="quoteDescriptionInput" rows="3"
+                  placeholder="Ej: Soporte para monitor, pieza personalizada…"></textarea>
+              </div>
+            </div>
+
+            <div class="field field--description">
+              <label for="quoteNotesInput">Observaciones</label>
+              <div class="textarea-shell">
+                <textarea id="quoteNotesInput" rows="2"
+                  placeholder="Notas internas — no se imprimen en el PDF"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2) CONVERSOR / ESTIMADOR — entrega solo una referencia -->
+          <section class="card card--converter">
+            <h2 class="card__title">Conversor / estimador</h2>
+            <p class="card__subtitle">Valor de referencia — no es el precio final</p>
+
+            <div class="fx-status" id="quoteFxStatus" data-state="loading">
+              <span class="fx-status__dot"></span>
+              <span class="fx-status__text" id="quoteFxStatusText">Consultando dólar observado…</span>
+            </div>
+
+            <form id="quoteEstimateForm" class="form" novalidate>
+              <div class="field">
+                <label for="quoteUsdInput">Precio Bambu Studio (USD)</label>
+                <div class="input-shell">
+                  <span class="input-prefix">US$</span>
+                  <input type="number" id="quoteUsdInput" placeholder="0.00" step="0.01" min="0" inputmode="decimal"
+                    autocomplete="off">
+                </div>
+                <span class="field__hint">Valor entregado por el slicer para esta pieza</span>
+              </div>
+
+              <div class="field">
+                <label for="quoteMultiplierInput">Multiplicador</label>
+                <div class="input-shell">
+                  <span class="input-prefix">×</span>
+                  <input type="number" id="quoteMultiplierInput" value="2.5" step="0.1" min="0" inputmode="decimal"
+                    autocomplete="off">
+                </div>
+                <span class="field__hint">Cubre material, tiempo de máquina y margen de fallos</span>
+                <div class="chip-row" id="quoteMultiplierChips">
+                  <button type="button" class="chip" data-multiplier="2.5">2.5×</button>
+                  <button type="button" class="chip" data-multiplier="3.0">3.0×</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="quoteDolarInput">
+                  Dólar actual (CLP)
+                  <button type="button" id="quoteRefreshFx" class="link-btn" title="Actualizar dólar observado">↻
+                    actualizar</button>
+                </label>
+                <div class="input-shell">
+                  <span class="input-prefix">$</span>
+                  <input type="number" id="quoteDolarInput" placeholder="Cargando…" step="0.01" min="0"
+                    inputmode="decimal" autocomplete="off">
+                </div>
+                <div class="field__hint-row">
+                  <span class="field__hint" id="quoteDolarHint">Se obtiene automáticamente desde mindicador.cl</span>
+                  <span class="source-badge" id="quoteDolarSourceBadge" data-source="api">automático</span>
+                </div>
+              </div>
+
+              <div class="error-banner" id="quoteErrorBanner" hidden>
+                <strong>No se pudo obtener el dólar automáticamente.</strong>
+                <span>Ingresa el valor manualmente en el campo de arriba para continuar.</span>
+              </div>
+
+              <button type="submit" class="btn btn--primary" id="quoteEstimateBtn">Calcular estimado</button>
+            </form>
+
+            <div class="estimate" id="estimate">
+              <span class="estimate__label">Precio estimado</span>
+              <div class="estimate__value-row">
+                <span class="estimate__currency">CLP</span>
+                <span class="estimate__value" id="quoteEstimateValue">$0</span>
+              </div>
+              <div class="estimate__breakdown" id="quoteEstimateBreakdown">
+                Ingresa los valores y presiona «Calcular estimado»
+              </div>
+              <span class="estimate__stale-notice">⚠ Estimado desactualizado — vuelve a calcular</span>
+              <button type="button" class="btn btn--ghost btn--use-final" id="quoteUseAsFinalBtn" disabled>
+                Usar como precio final →
+              </button>
+            </div>
+          </section>
+
+          <!-- 3) PRECIO FINAL — fuente de verdad única -->
+          <section class="card card--final">
+            <h2 class="card__title">Precio final</h2>
+            <p class="card__subtitle">Este valor es el que se copia, redondea y exporta</p>
+
+            <div class="field field--final-price">
+              <label for="quoteFinalPriceInput">Precio final (CLP)</label>
+              <div class="input-shell input-shell--final">
+                <span class="input-prefix">$</span>
+                <input type="number" id="quoteFinalPriceInput" placeholder="0" step="1" min="0" inputmode="decimal"
+                  autocomplete="off">
+              </div>
+              <span class="field__hint">Puedes escribirlo directamente, sin usar el conversor</span>
+            </div>
+
+            <button type="button" class="btn btn--ghost" id="quoteRoundBtn" disabled>Redondear precio</button>
+
+            <div class="breakdown" id="breakdown">
+              <div class="breakdown__row breakdown__row--total">
+                <span>Total</span>
+                <span id="quoteBreakdownTotal">$0</span>
+              </div>
+              <div class="breakdown__row">
+                <span>Abono 50%</span>
+                <span id="quoteBreakdownAbono">$0</span>
+              </div>
+              <div class="breakdown__row">
+                <span>Saldo 50%</span>
+                <span id="quoteBreakdownSaldo">$0</span>
+              </div>
+            </div>
+
+            <div class="result__actions">
+              <button type="button" class="btn btn--ghost" id="quoteCopyBtn" disabled>Copiar precio</button>
+              <button type="button" class="btn btn--export" id="quoteExportPdfBtn" disabled>Exportar cotización
+                PDF</button>
+              <button type="button" class="btn btn--primary" id="quoteSaveBtn" disabled>Guardar cotización</button>
+            </div>
+          </section>
+
+        </div>
+      </section>
+
+      <!-- ========================= TRABAJOS ========================= -->
+      <section class="view" id="view-jobs" data-view="jobs">
+        <header class="view__header">
+          <div>
+            <h1>Trabajos</h1>
+            <p class="view__subtitle">Todas las cotizaciones guardadas — cambia el estado desde cada tarjeta</p>
+          </div>
+        </header>
+
+        <div class="job-grid" id="jobsGrid"></div>
+        <p class="empty-state" id="jobsEmptyState" hidden>Todavía no hay trabajos guardados. Crea una cotización para
+          empezar.</p>
+      </section>
+
+      <!-- ========================= HISTORIAL ========================= -->
+      <section class="view" id="view-history" data-view="history">
+        <header class="view__header">
+          <div>
+            <h1>Historial</h1>
+            <p class="view__subtitle">Trabajos entregados o cancelados</p>
+          </div>
+        </header>
+
+        <div class="history-filters">
+          <div class="input-shell">
+            <input type="text" id="historySearchInput" placeholder="Buscar por cliente o ID…" autocomplete="off">
+          </div>
+          <div class="input-shell">
+            <input type="date" id="historyDateInput">
+          </div>
+          <button type="button" class="btn btn--ghost" id="historyClearBtn">Limpiar filtros</button>
+        </div>
+
+        <div class="job-grid" id="historyGrid"></div>
+        <p class="empty-state" id="historyEmptyState" hidden>No hay trabajos en el historial todavía.</p>
+      </section>
+
+      <!-- ========================= CONFIGURACIÓN (placeholder) ========================= -->
+      <section class="view" id="view-settings" data-view="settings">
+        <header class="view__header">
+          <div>
+            <h1>Configuración</h1>
+            <p class="view__subtitle">Próximamente</p>
+          </div>
+        </header>
+        <div class="panel">
+          <p>Esta sección estará disponible en una futura versión (datos de la empresa, respaldo/restauración, migración
+            a base de datos).</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!--
+    Modal de confirmación reutilizable — se usa para cualquier acción
+    destructiva (cancelar trabajo, eliminar trabajo, etc). Reemplaza a
+    confirm() del navegador. ui.js controla su contenido y visibilidad
+    mediante showConfirmModal({ title, message, confirmLabel, onConfirm }).
+  -->
+  <div class="modal-overlay" id="confirmModalOverlay" hidden>
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <h3 class="modal__title" id="confirmModalTitle">¿Confirmar acción?</h3>
+      <p class="modal__message" id="confirmModalMessage"></p>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--ghost" id="confirmModalCancelBtn">Cancelar</button>
+        <button type="button" class="btn btn--danger" id="confirmModalConfirmBtn">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Orden de carga: utilidades y datos primero, UI al final -->
+  <script src="js/utils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/calculator.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/orders.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+
+</html>
