@@ -1,51 +1,15 @@
-/* ==========================================================================
-   pdf.js — Generación de la cotización en PDF (jsPDF).
-   --------------------------------------------------------------------------
-   Recibe un objeto `order` con la forma:
-   {
-     id, status,
-     client: { name, contact },
-     job: { description, material, color, quantity, estimatedTime, notes },
-     pricing: { finalPrice },
-   }
-   y SIEMPRE usa `order.pricing.finalPrice` — nunca un precio estimado.
-   El estado del trabajo (`order.status`) determina si se muestra un sello
-   de "Abono 50% recibido" / "Pagado 100%" en el documento.
-
-   Namespace global: window.K3D.pdf
+/* ========================================================================== 
+   pdf.js — Generación configurable de cotizaciones mediante jsPDF.
    ========================================================================== */
-
 K3D.pdf = (function () {
-  // Datos de contacto de Kraken 3D — editar con los datos reales.
-  const COMPANY_INFO = {
-    name: "Kraken 3D",
-    email: "contacto@kraken3d.cl",
-    phone: "+56 9 1234 5678",
-    instagram: "@kraken3d.cl",
-  };
+  function hexToRgb(hex, fallback) {
+    const value = String(hex || "").replace("#", "").trim();
+    if (!/^[0-9a-f]{6}$/i.test(value)) return fallback;
+    return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
+  }
 
-  const TEXT = {
-    title: "Cotización de Impresión 3D",
-    validity: "Cotización válida por 7 días.",
-    clientMessage:
-      "Estimado(a) cliente, junto con saludar, enviamos la cotización solicitada " +
-      "para su proyecto de impresión 3D. Para iniciar el trabajo se requiere un " +
-      "abono del 50% del total. El 50% restante se paga al finalizar y entregar el trabajo.",
-  };
-
-  /**
-   * Convierte el <img> del logo a un dataURL PNG usando un canvas intermedio.
-   *
-   * LIMITACIÓN CONOCIDA: si la app se abre con doble clic (protocolo
-   * file://) en vez de servirla con un servidor local, algunos navegadores
-   * "manchan" (taint) el canvas por seguridad al dibujar una imagen local
-   * ahí, y toDataURL() lanza un SecurityError. El catch de abajo ya lo
-   * cubre: el PDF se genera igual, solo que sin el logo (usa el nombre de
-   * la marca en texto). Si quieres el logo en el PDF de forma consistente,
-   * sirve la carpeta con un servidor local simple, ej: `npx serve` o
-   * `python -m http.server`, en vez de abrir index.html directamente.
-   */
-  function getLogoDataUrl(imgEl) {
+  function getLogoDataUrl(imgEl, configuredLogo) {
+    if (configuredLogo) return configuredLogo;
     if (!imgEl || !imgEl.complete || imgEl.naturalWidth === 0) return null;
     try {
       const canvas = document.createElement("canvas");
@@ -54,7 +18,7 @@ K3D.pdf = (function () {
       canvas.getContext("2d").drawImage(imgEl, 0, 0);
       return canvas.toDataURL("image/png");
     } catch (error) {
-      console.warn("No se pudo leer el logo para el PDF (¿se abrió con file://? proba sirviéndola con un servidor local):", error);
+      console.warn("No se pudo leer el logo para el PDF:", error);
       return null;
     }
   }
@@ -66,29 +30,36 @@ K3D.pdf = (function () {
     return y + 9;
   }
 
-  function drawLabelValue(doc, x, y, label, value) {
+  function drawLabelValue(doc, x, y, label, value, textColor) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
     doc.setTextColor(140, 140, 140);
     doc.text(label.toUpperCase(), x, y);
-
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10.5);
-    doc.setTextColor(25, 25, 25);
+    doc.setTextColor(...textColor);
     doc.text(String(value), x, y + 5);
   }
 
-  /** Sello de pago según el estado del trabajo en el flujo. */
-  function getPaymentBadgeText(status) {
-    if (status === "abono_recibido") return "ABONO 50% RECIBIDO";
+  function getPaymentBadgeText(status, depositPercentage) {
+    if (status === "abono_recibido") return `ABONO ${depositPercentage}% RECIBIDO`;
     if (status === "entregado") return "PAGADO 100%";
     return null;
   }
 
-  /** Genera y descarga el PDF de la cotización/trabajo dado. */
   function exportQuotationPdf(order, logoImgEl) {
     const { jsPDF } = window.jspdf || {};
     if (!jsPDF) throw new Error("jsPDF no está disponible");
+
+    const settings = K3D.settings.get();
+    const company = settings.company;
+    const pdfSettings = settings.pdf;
+    const quotation = settings.quotation;
+    const visibility = pdfSettings.visibility;
+    const accent = hexToRgb(pdfSettings.accentColor, [0, 176, 108]);
+    const textColor = hexToRgb(pdfSettings.textColor, [20, 20, 20]);
+    const softColor = hexToRgb(pdfSettings.softBackgroundColor, [246, 250, 248]);
+    const depositPercentage = Math.min(100, Math.max(0, Number(quotation.depositPercentage) || 0));
 
     const fmt = K3D.utils.formatCLP;
     const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -96,24 +67,16 @@ K3D.pdf = (function () {
     const marginX = 18;
     const contentWidth = pageWidth - marginX * 2;
     let cursorY = 22;
+    const badgeText = getPaymentBadgeText(order.status, depositPercentage);
 
-    const accent = [0, 176, 108];
-    const badgeText = getPaymentBadgeText(order.status);
-
-    /* --- Encabezado: logo + marca, fecha, validez, ID -------------------- */
-    const logoDataUrl = getLogoDataUrl(logoImgEl);
+    const logoDataUrl = getLogoDataUrl(logoImgEl, company.logoDataUrl);
     if (logoDataUrl) {
-      doc.addImage(logoDataUrl, "PNG", marginX, cursorY - 8, 18, 18);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(15);
-      doc.setTextColor(20, 20, 20);
-      doc.text(COMPANY_INFO.name, marginX + 24, cursorY + 2);
-    } else {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(17);
-      doc.setTextColor(20, 20, 20);
-      doc.text(COMPANY_INFO.name, marginX, cursorY + 2);
+      try { doc.addImage(logoDataUrl, undefined, marginX, cursorY - 8, 18, 18); } catch (error) { console.warn("Logo no compatible con jsPDF:", error); }
     }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(logoDataUrl ? 15 : 17);
+    doc.setTextColor(...textColor);
+    doc.text(company.name || "Empresa", logoDataUrl ? marginX + 24 : marginX, cursorY + 2);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
@@ -121,7 +84,7 @@ K3D.pdf = (function () {
     doc.text(`Fecha: ${K3D.utils.formatDate(new Date().toISOString())}`, pageWidth - marginX, cursorY - 2, { align: "right" });
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...accent);
-    doc.text(TEXT.validity, pageWidth - marginX, cursorY + 3, { align: "right" });
+    doc.text(`Cotización válida por ${quotation.validityDays} días.`, pageWidth - marginX, cursorY + 3, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
     doc.setTextColor(150, 150, 150);
@@ -131,11 +94,10 @@ K3D.pdf = (function () {
     doc.setFillColor(...accent);
     doc.rect(marginX, cursorY, 10, 1.4, "F");
     cursorY += 6;
-
     doc.setFont("helvetica", "bold");
     doc.setFontSize(17);
-    doc.setTextColor(20, 20, 20);
-    doc.text(TEXT.title, marginX, cursorY);
+    doc.setTextColor(...textColor);
+    doc.text(pdfSettings.title || "Cotización", marginX, cursorY);
 
     if (badgeText) {
       doc.setFontSize(9);
@@ -143,126 +105,74 @@ K3D.pdf = (function () {
       const badgeX = pageWidth - marginX - badgeWidth;
       doc.setFillColor(...accent);
       doc.roundedRect(badgeX, cursorY - 6, badgeWidth, 8, 2, 2, "F");
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(6, 33, 20);
+      doc.setTextColor(255, 255, 255);
       doc.text(badgeText, badgeX + badgeWidth / 2, cursorY - 0.5, { align: "center" });
     }
     cursorY += 12;
 
-    /* --- Tarjeta: datos del cliente --------------------------------------- */
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10.5);
-    doc.setTextColor(20, 20, 20);
-    doc.text("Datos del cliente", marginX, cursorY);
-    cursorY += 5;
-
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...textColor); doc.text("Datos del cliente", marginX, cursorY); cursorY += 5;
     const clientCardHeight = 22;
     let innerY = drawCardBox(doc, marginX, cursorY, contentWidth, clientCardHeight);
-    const halfWidth = contentWidth / 2;
-    drawLabelValue(doc, marginX + 8, innerY, "Cliente", order.client?.name || "—");
-    drawLabelValue(doc, marginX + 8 + halfWidth, innerY, "Contacto", order.client?.contact || "—");
+    drawLabelValue(doc, marginX + 8, innerY, "Cliente", order.client?.name || "—", textColor);
+    if (visibility.clientContact) drawLabelValue(doc, marginX + 8 + contentWidth / 2, innerY, "Contacto", order.client?.contact || "—", textColor);
     cursorY += clientCardHeight + 10;
 
-    /* --- Tarjeta: detalle del trabajo -------------------------------------- */
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10.5);
-    doc.setTextColor(20, 20, 20);
-    doc.text("Detalle del trabajo", marginX, cursorY);
-    cursorY += 5;
-
-    doc.setFontSize(9.5);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...textColor); doc.text("Detalle del trabajo", marginX, cursorY); cursorY += 5;
     const descriptionLines = doc.splitTextToSize(order.job?.description || "—", contentWidth - 16);
+    const detailItems = [];
+    if (visibility.material) detailItems.push(["Material", order.job?.material || "—"]);
+    if (visibility.color) detailItems.push(["Color", order.job?.color || "—"]);
+    if (visibility.quantity) detailItems.push(["Cantidad", order.job?.quantity || "—"]);
+    if (visibility.estimatedTime) detailItems.push(["Tiempo est.", order.job?.estimatedTime || "—"]);
     const descriptionHeight = descriptionLines.length * 4.6;
-    const jobCardHeight = 14 + descriptionHeight + 20;
-
+    const jobCardHeight = 14 + descriptionHeight + (detailItems.length ? 20 : 5);
     innerY = drawCardBox(doc, marginX, cursorY, contentWidth, jobCardHeight);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(140, 140, 140);
-    doc.text("DESCRIPCIÓN", marginX + 8, innerY);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(40, 40, 40);
-    doc.text(descriptionLines, marginX + 8, innerY + 5);
-
-    const jobRowY = innerY + descriptionHeight + 12;
-    const colWidth = contentWidth / 4;
-    drawLabelValue(doc, marginX + 8, jobRowY, "Material", order.job?.material || "—");
-    drawLabelValue(doc, marginX + 8 + colWidth, jobRowY, "Color", order.job?.color || "—");
-    drawLabelValue(doc, marginX + 8 + colWidth * 2, jobRowY, "Cantidad", order.job?.quantity || "—");
-    drawLabelValue(doc, marginX + 8 + colWidth * 3, jobRowY, "Tiempo est.", order.job?.estimatedTime || "—");
-
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(140, 140, 140); doc.text("DESCRIPCIÓN", marginX + 8, innerY);
+    doc.setFontSize(9.5); doc.setTextColor(...textColor); doc.text(descriptionLines, marginX + 8, innerY + 5);
+    if (detailItems.length) {
+      const colWidth = contentWidth / detailItems.length;
+      const rowY = innerY + descriptionHeight + 12;
+      detailItems.forEach((item, index) => drawLabelValue(doc, marginX + 8 + colWidth * index, rowY, item[0], item[1], textColor));
+    }
     cursorY += jobCardHeight + 10;
 
-    /* --- Tarjeta: resumen de precio (Total / Abono 50% / Saldo 50%) ------- */
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10.5);
-    doc.setTextColor(20, 20, 20);
-    doc.text("Resumen de precio", marginX, cursorY);
-    cursorY += 5;
-
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...textColor); doc.text("Resumen de precio", marginX, cursorY); cursorY += 5;
     const total = order.pricing?.finalPrice || 0;
-    const abono = total / 2;
+    const abono = total * (depositPercentage / 100);
     const saldo = total - abono;
-    const abonoCovered = ["abono_recibido", "en_impresion", "listo_entrega", "entregado"].includes(order.status);
-    const saldoCovered = order.status === "entregado";
-
-    const priceCardHeight = 38;
-    doc.setFillColor(246, 250, 248);
-    doc.setDrawColor(...accent);
-    doc.setLineWidth(0.5);
-    doc.roundedRect(marginX, cursorY, contentWidth, priceCardHeight, 3, 3, "FD");
-
+    const priceCardHeight = visibility.priceBreakdown ? 38 : 25;
+    doc.setFillColor(...softColor); doc.setDrawColor(...accent); doc.setLineWidth(0.5); doc.roundedRect(marginX, cursorY, contentWidth, priceCardHeight, 3, 3, "FD");
     innerY = cursorY + 11;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(90, 90, 90);
-    doc.text("Precio final (total)", marginX + 8, innerY);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(21);
-    doc.setTextColor(20, 20, 20);
-    doc.text(fmt(total), marginX + 8, innerY + 9);
-
-    doc.setDrawColor(215, 230, 224);
-    doc.setLineWidth(0.3);
-    doc.line(marginX + 8, innerY + 14, marginX + contentWidth - 8, innerY + 14);
-
-    const breakdownY = innerY + 21;
-    const breakdownColWidth = contentWidth / 2;
-    drawLabelValue(doc, marginX + 8, breakdownY, `Abono 50% (inicio)${abonoCovered ? " — pagado" : ""}`, fmt(abono));
-    drawLabelValue(doc, marginX + 8 + breakdownColWidth, breakdownY, `Saldo final 50% (entrega)${saldoCovered ? " — pagado" : ""}`, fmt(saldo));
-
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(90, 90, 90); doc.text("Precio final (total)", marginX + 8, innerY);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(21); doc.setTextColor(...textColor); doc.text(fmt(total), marginX + 8, innerY + 9);
+    if (visibility.priceBreakdown) {
+      doc.setDrawColor(215, 230, 224); doc.line(marginX + 8, innerY + 14, marginX + contentWidth - 8, innerY + 14);
+      const breakdownY = innerY + 21;
+      drawLabelValue(doc, marginX + 8, breakdownY, `Abono ${depositPercentage}% (inicio)`, fmt(abono), textColor);
+      drawLabelValue(doc, marginX + 8 + contentWidth / 2, breakdownY, `Saldo ${100 - depositPercentage}% (entrega)`, fmt(saldo), textColor);
+    }
     cursorY += priceCardHeight + 12;
 
-    /* --- Texto para el cliente ---------------------------------------------- */
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.setTextColor(60, 60, 60);
-    const messageLines = doc.splitTextToSize(TEXT.clientMessage, contentWidth);
-    doc.text(messageLines, marginX, cursorY);
-    cursorY += messageLines.length * 5 + 14;
+    if (visibility.clientMessage && pdfSettings.clientMessage) {
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(60, 60, 60);
+      const messageLines = doc.splitTextToSize(pdfSettings.clientMessage, contentWidth);
+      doc.text(messageLines, marginX, cursorY);
+    }
 
-    /* --- Footer ---------------------------------------------------------------- */
-    const footerY = doc.internal.pageSize.getHeight() - 20;
-    doc.setDrawColor(230, 230, 230);
-    doc.setLineWidth(0.3);
-    doc.line(marginX, footerY - 6, pageWidth - marginX, footerY - 6);
+    if (visibility.footer) {
+      const footerY = doc.internal.pageSize.getHeight() - 20;
+      doc.setDrawColor(230, 230, 230); doc.line(marginX, footerY - 6, pageWidth - marginX, footerY - 6);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...textColor); doc.text(company.name || "Empresa", marginX, footerY);
+      const contacts = [];
+      if (visibility.companyEmail && company.email) contacts.push(company.email);
+      if (visibility.companyPhone && company.phone) contacts.push(company.phone);
+      if (visibility.companyInstagram && company.instagram) contacts.push(company.instagram);
+      if (visibility.companyAddress && company.address) contacts.push(company.address);
+      if (contacts.length) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(130, 130, 130); doc.text(contacts.join("   ·   "), marginX, footerY + 5); }
+    }
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(40, 40, 40);
-    doc.text(COMPANY_INFO.name, marginX, footerY);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(130, 130, 130);
-    doc.text(`${COMPANY_INFO.email}   ·   ${COMPANY_INFO.phone}   ·   ${COMPANY_INFO.instagram}`, marginX, footerY + 5);
-
-    doc.save(`${(order.id || "kraken3d-cotizacion").toLowerCase()}.pdf`);
+    doc.save(`${(order.id || "cotizacion").toLowerCase()}.pdf`);
   }
 
-  return { exportQuotationPdf, COMPANY_INFO, TEXT };
+  return { exportQuotationPdf };
 })();

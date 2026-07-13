@@ -1,47 +1,26 @@
-/* ==========================================================================
-   storage.js — Capa de persistencia (localStorage por ahora).
-   --------------------------------------------------------------------------
-   Todas las lecturas/escrituras de "trabajos" pasan por aquí. El resto de
-   la app (orders.js, dashboard.js, ui.js) nunca toca localStorage
-   directamente — solo llama a estas funciones.
-
-   Esto es intencional: el día que se quiera migrar a Supabase (o cualquier
-   backend), solo hay que reescribir las funciones de este archivo para que
-   hagan peticiones HTTP en vez de leer/escribir localStorage. El resto de
-   la app no debería necesitar cambios.
-
-   Namespace global: window.K3D.storage
+/* ========================================================================== 
+   storage.js — Persistencia local de trabajos, configuración y respaldos.
    ========================================================================== */
-
 K3D.storage = (function () {
   const ORDERS_KEY = "kraken3d_orders";
   const COUNTER_KEY = "kraken3d_order_counter";
-  const LAST_DOLAR_KEY = "kraken3d_last_dolar"; // { value, timestamp }
+  const LAST_DOLAR_KEY = "kraken3d_last_dolar";
+  const SETTINGS_KEY = "kraken3d_settings";
+  const LAST_BACKUP_KEY = "kraken3d_last_backup";
 
-  /** Devuelve todos los trabajos guardados, más recientes primero. */
+  function safeParse(raw, fallback = null) {
+    try { return raw ? JSON.parse(raw) : fallback; }
+    catch (error) { console.error("Error interpretando datos locales:", error); return fallback; }
+  }
+
   function getAllOrders() {
-    try {
-      const raw = localStorage.getItem(ORDERS_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch (error) {
-      console.error("Error leyendo trabajos desde localStorage:", error);
-      return [];
-    }
+    return safeParse(localStorage.getItem(ORDERS_KEY), []);
   }
 
   function saveAllOrders(orders) {
-    try {
-      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
-    } catch (error) {
-      console.error("Error guardando trabajos en localStorage:", error);
-      // Se relanza a propósito: quien llama (ui.js) necesita enterarse de que
-      // la escritura falló para poder mostrar "No se pudo guardar el trabajo"
-      // en vez de asumir silenciosamente que todo salió bien.
-      throw error;
-    }
+    localStorage.setItem(ORDERS_KEY, JSON.stringify(Array.isArray(orders) ? orders : []));
   }
 
-  /** Genera el siguiente ID correlativo, ej: K3D-0001, K3D-0002... */
   function getNextId() {
     const current = parseInt(localStorage.getItem(COUNTER_KEY) || "0", 10);
     const next = current + 1;
@@ -49,14 +28,9 @@ K3D.storage = (function () {
     return `K3D-${String(next).padStart(4, "0")}`;
   }
 
-  /**
-   * Crea y guarda un nuevo trabajo/cotización.
-   * `orderData` no debe incluir id/estado/fechas — esos se generan aquí.
-   */
   function createOrder(orderData) {
     const orders = getAllOrders();
     const now = new Date().toISOString();
-
     const order = {
       id: getNextId(),
       status: "cotizado",
@@ -64,70 +38,92 @@ K3D.storage = (function () {
       updatedAt: now,
       ...orderData,
     };
-
     orders.unshift(order);
     saveAllOrders(orders);
     return order;
   }
 
-  /** Aplica cambios parciales a un trabajo existente (ej: cambiar estado). */
   function updateOrder(id, changes) {
     const orders = getAllOrders();
     const index = orders.findIndex((order) => order.id === id);
     if (index === -1) return null;
-
-    orders[index] = {
-      ...orders[index],
-      ...changes,
-      updatedAt: new Date().toISOString(),
-    };
-
+    orders[index] = { ...orders[index], ...changes, updatedAt: new Date().toISOString() };
     saveAllOrders(orders);
     return orders[index];
   }
 
   function deleteOrder(id) {
-    const orders = getAllOrders().filter((order) => order.id !== id);
-    saveAllOrders(orders);
+    saveAllOrders(getAllOrders().filter((order) => order.id !== id));
   }
 
   function getOrderById(id) {
     return getAllOrders().find((order) => order.id === id) || null;
   }
 
-  /**
-   * Guarda el último valor de dólar obtenido con éxito desde la API, junto
-   * con la hora en que se obtuvo. Se usa como respaldo cuando la API falla,
-   * para nunca dejar al usuario sin ningún valor de referencia.
-   */
   function setLastValidDolar(value) {
-    try {
-      localStorage.setItem(LAST_DOLAR_KEY, JSON.stringify({ value, timestamp: new Date().toISOString() }));
-    } catch (error) {
-      console.error("Error guardando el último dólar válido:", error);
-    }
+    localStorage.setItem(LAST_DOLAR_KEY, JSON.stringify({ value, timestamp: new Date().toISOString() }));
   }
 
-  /** Devuelve { value, timestamp } del último dólar guardado, o null si nunca se guardó uno. */
   function getLastValidDolar() {
-    try {
-      const raw = localStorage.getItem(LAST_DOLAR_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (error) {
-      console.error("Error leyendo el último dólar guardado:", error);
-      return null;
+    return safeParse(localStorage.getItem(LAST_DOLAR_KEY), null);
+  }
+
+  function getSettings() {
+    return safeParse(localStorage.getItem(SETTINGS_KEY), null);
+  }
+
+  function saveSettings(settings) {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }
+
+  function resetSettings() {
+    localStorage.removeItem(SETTINGS_KEY);
+  }
+
+  function getLastBackupDate() {
+    return localStorage.getItem(LAST_BACKUP_KEY) || null;
+  }
+
+  function createBackup() {
+    const timestamp = new Date().toISOString();
+    const backup = {
+      app: "Kraken 3D",
+      version: 1,
+      exportedAt: timestamp,
+      data: {
+        orders: getAllOrders(),
+        settings: getSettings(),
+        counter: parseInt(localStorage.getItem(COUNTER_KEY) || "0", 10),
+        lastDolar: getLastValidDolar(),
+      },
+    };
+    localStorage.setItem(LAST_BACKUP_KEY, timestamp);
+    return backup;
+  }
+
+  function restoreBackup(backup) {
+    if (!backup || backup.app !== "Kraken 3D" || !backup.data || !Array.isArray(backup.data.orders)) {
+      throw new Error("El archivo no es un respaldo válido de Kraken 3D");
     }
+    saveAllOrders(backup.data.orders);
+    localStorage.setItem(COUNTER_KEY, String(Number.isFinite(backup.data.counter) ? backup.data.counter : backup.data.orders.length));
+    if (backup.data.settings) saveSettings(backup.data.settings); else resetSettings();
+    if (backup.data.lastDolar) localStorage.setItem(LAST_DOLAR_KEY, JSON.stringify(backup.data.lastDolar));
+    else localStorage.removeItem(LAST_DOLAR_KEY);
+    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+  }
+
+  function clearAllData() {
+    localStorage.removeItem(ORDERS_KEY);
+    localStorage.removeItem(COUNTER_KEY);
+    localStorage.removeItem(LAST_DOLAR_KEY);
+    localStorage.removeItem(LAST_BACKUP_KEY);
   }
 
   return {
-    getAllOrders,
-    saveAllOrders,
-    createOrder,
-    updateOrder,
-    deleteOrder,
-    getOrderById,
-    getNextId,
-    setLastValidDolar,
-    getLastValidDolar,
+    getAllOrders, saveAllOrders, createOrder, updateOrder, deleteOrder, getOrderById, getNextId,
+    setLastValidDolar, getLastValidDolar,
+    getSettings, saveSettings, resetSettings,
+    getLastBackupDate, createBackup, restoreBackup, clearAllData,
   };
 })();

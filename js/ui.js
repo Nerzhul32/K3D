@@ -82,6 +82,39 @@ K3D.ui = (function () {
     historyClearBtn: document.getElementById("historyClearBtn"),
     historyGrid: document.getElementById("historyGrid"),
     historyEmptyState: document.getElementById("historyEmptyState"),
+
+    // Configuración
+    settingsForm: document.getElementById("settingsForm"),
+    settingsCompanyName: document.getElementById("settingsCompanyName"),
+    settingsCompanyEmail: document.getElementById("settingsCompanyEmail"),
+    settingsCompanyPhone: document.getElementById("settingsCompanyPhone"),
+    settingsCompanyInstagram: document.getElementById("settingsCompanyInstagram"),
+    settingsCompanyAddress: document.getElementById("settingsCompanyAddress"),
+    settingsLogoInput: document.getElementById("settingsLogoInput"),
+    settingsLogoPreview: document.getElementById("settingsLogoPreview"),
+    settingsChooseLogoBtn: document.getElementById("settingsChooseLogoBtn"),
+    settingsRemoveLogoBtn: document.getElementById("settingsRemoveLogoBtn"),
+    settingsPdfAccentColor: document.getElementById("settingsPdfAccentColor"),
+    settingsPdfTextColor: document.getElementById("settingsPdfTextColor"),
+    settingsPdfSoftColor: document.getElementById("settingsPdfSoftColor"),
+    settingsPdfAccentCode: document.getElementById("settingsPdfAccentCode"),
+    settingsPdfTextCode: document.getElementById("settingsPdfTextCode"),
+    settingsPdfSoftCode: document.getElementById("settingsPdfSoftCode"),
+    settingsMultiplier: document.getElementById("settingsMultiplier"),
+    settingsDeposit: document.getElementById("settingsDeposit"),
+    settingsValidity: document.getElementById("settingsValidity"),
+    settingsInitialStatus: document.getElementById("settingsInitialStatus"),
+    settingsAutoRound: document.getElementById("settingsAutoRound"),
+    settingsPdfTitle: document.getElementById("settingsPdfTitle"),
+    settingsPdfMessage: document.getElementById("settingsPdfMessage"),
+    settingsVisibilityInputs: document.querySelectorAll("[data-visibility]"),
+    settingsOrdersCount: document.getElementById("settingsOrdersCount"),
+    settingsLastBackup: document.getElementById("settingsLastBackup"),
+    settingsExportBackupBtn: document.getElementById("settingsExportBackupBtn"),
+    settingsImportBackupBtn: document.getElementById("settingsImportBackupBtn"),
+    settingsImportBackupInput: document.getElementById("settingsImportBackupInput"),
+    settingsDeleteDataBtn: document.getElementById("settingsDeleteDataBtn"),
+    settingsResetBtn: document.getElementById("settingsResetBtn"),
   };
   function initSidebarToggle() {
     const mobileQuery = window.matchMedia("(max-width: 860px)");
@@ -267,6 +300,7 @@ K3D.ui = (function () {
     if (viewName === "dashboard") { renderDashboard(); refreshActiveSearchIfNeeded(); }
     if (viewName === "jobs") renderJobsView();
     if (viewName === "history") renderHistoryView();
+    if (viewName === "settings") renderSettingsView();
   }
 
   function initNavigation() {
@@ -626,8 +660,11 @@ K3D.ui = (function () {
   /** Única vía en que el estimador puede tocar el precio final — requiere clic explícito. */
   function handleUseAsFinal() {
     if (quoteState.estimatedCLP == null) return;
-    const rounded = Math.round(quoteState.estimatedCLP);
-    els.quoteFinalPriceInput.value = rounded;
+    const config = K3D.settings.get().quotation;
+    const finalValue = config.autoRoundPrice
+      ? utils.roundToCommercialPrice(quoteState.estimatedCLP)
+      : Math.round(quoteState.estimatedCLP);
+    els.quoteFinalPriceInput.value = finalValue;
     syncFinalPriceFromInput();
     showToast("Precio final actualizado");
   }
@@ -673,7 +710,8 @@ K3D.ui = (function () {
       els.quoteBreakdownSaldo.textContent = "$0";
       return;
     }
-    const abono = total / 2;
+    const depositPercentage = K3D.settings.get().quotation.depositPercentage;
+    const abono = total * (depositPercentage / 100);
     els.quoteBreakdownTotal.textContent = utils.formatCLP(total);
     els.quoteBreakdownAbono.textContent = utils.formatCLP(abono);
     els.quoteBreakdownSaldo.textContent = utils.formatCLP(total - abono);
@@ -703,7 +741,7 @@ K3D.ui = (function () {
   function buildOrderFromQuoteForm(existingId) {
     return {
       id: existingId || null,
-      status: "cotizado",
+      status: K3D.settings.get().quotation.initialStatus,
       client: {
         name: els.quoteClientNameInput.value.trim() || "—",
         contact: els.quoteClientContactInput.value.trim() || "—",
@@ -801,8 +839,9 @@ K3D.ui = (function () {
 
     // El multiplicador vuelve al valor por defecto — el dólar NO se toca,
     // para no obligar a re-consultar la API en cada cotización nueva.
-    els.quoteMultiplierInput.value = calculator.DEFAULT_MULTIPLIER;
-    markActiveChip(els.quoteMultiplierChips, calculator.DEFAULT_MULTIPLIER);
+    const defaultMultiplier = K3D.settings.get().quotation.defaultMultiplier;
+    els.quoteMultiplierInput.value = defaultMultiplier;
+    markActiveChip(els.quoteMultiplierChips, defaultMultiplier);
 
     els.quoteFinalPriceInput.value = "";
     quoteState.finalPriceCLP = null;
@@ -817,8 +856,9 @@ K3D.ui = (function () {
   }
 
   function initNewQuoteView() {
-    els.quoteMultiplierInput.value = calculator.DEFAULT_MULTIPLIER;
-    markActiveChip(els.quoteMultiplierChips, calculator.DEFAULT_MULTIPLIER);
+    const defaultMultiplier = K3D.settings.get().quotation.defaultMultiplier;
+    els.quoteMultiplierInput.value = defaultMultiplier;
+    markActiveChip(els.quoteMultiplierChips, defaultMultiplier);
     renderQuoteBreakdown(null);
 
     els.quoteForm.addEventListener("submit", handleEstimate);
@@ -900,6 +940,176 @@ K3D.ui = (function () {
     });
   }
 
+
+  /* ---------------------------------------------------------------- */
+  /* Configuración                                                       */
+  /* ---------------------------------------------------------------- */
+
+  let settingsLogoDataUrl = "";
+
+  function updateBreakdownLabels() {
+    const pct = Number(K3D.settings.get().quotation.depositPercentage) || 0;
+    const rows = document.querySelectorAll("#breakdown .breakdown__row");
+    if (rows[1]?.firstElementChild) rows[1].firstElementChild.textContent = `Abono ${pct}%`;
+    if (rows[2]?.firstElementChild) rows[2].firstElementChild.textContent = `Saldo ${100 - pct}%`;
+    renderQuoteBreakdown(quoteState.finalPriceCLP);
+  }
+
+  function renderLogoPreview(dataUrl) {
+    settingsLogoDataUrl = dataUrl || "";
+    els.settingsLogoPreview.innerHTML = settingsLogoDataUrl
+      ? `<img src="${settingsLogoDataUrl}" alt="Vista previa del logo">`
+      : "<span>Sin logo</span>";
+    els.settingsRemoveLogoBtn.hidden = !settingsLogoDataUrl;
+  }
+
+  function updateColorCode(input, code) {
+    code.textContent = input.value.toLowerCase();
+  }
+
+  function renderBackupStats() {
+    els.settingsOrdersCount.textContent = String(orders.getAll().length);
+    const lastBackup = K3D.storage.getLastBackupDate();
+    els.settingsLastBackup.textContent = lastBackup ? utils.formatDateTime(lastBackup) : "Nunca";
+  }
+
+  function renderSettingsView() {
+    const config = K3D.settings.get();
+    els.settingsCompanyName.value = config.company.name;
+    els.settingsCompanyEmail.value = config.company.email;
+    els.settingsCompanyPhone.value = config.company.phone;
+    els.settingsCompanyInstagram.value = config.company.instagram;
+    els.settingsCompanyAddress.value = config.company.address;
+    renderLogoPreview(config.company.logoDataUrl);
+
+    els.settingsPdfAccentColor.value = config.pdf.accentColor;
+    els.settingsPdfTextColor.value = config.pdf.textColor;
+    els.settingsPdfSoftColor.value = config.pdf.softBackgroundColor;
+    updateColorCode(els.settingsPdfAccentColor, els.settingsPdfAccentCode);
+    updateColorCode(els.settingsPdfTextColor, els.settingsPdfTextCode);
+    updateColorCode(els.settingsPdfSoftColor, els.settingsPdfSoftCode);
+
+    els.settingsMultiplier.value = config.quotation.defaultMultiplier;
+    els.settingsDeposit.value = config.quotation.depositPercentage;
+    els.settingsValidity.value = config.quotation.validityDays;
+    els.settingsInitialStatus.value = config.quotation.initialStatus;
+    els.settingsAutoRound.checked = config.quotation.autoRoundPrice;
+    els.settingsPdfTitle.value = config.pdf.title;
+    els.settingsPdfMessage.value = config.pdf.clientMessage;
+    els.settingsVisibilityInputs.forEach((input) => {
+      input.checked = Boolean(config.pdf.visibility[input.dataset.visibility]);
+    });
+    renderBackupStats();
+  }
+
+  function collectSettingsForm() {
+    const visibility = {};
+    els.settingsVisibilityInputs.forEach((input) => { visibility[input.dataset.visibility] = input.checked; });
+    return {
+      company: {
+        name: els.settingsCompanyName.value.trim() || "Kraken 3D",
+        email: els.settingsCompanyEmail.value.trim(),
+        phone: els.settingsCompanyPhone.value.trim(),
+        instagram: els.settingsCompanyInstagram.value.trim(),
+        address: els.settingsCompanyAddress.value.trim(),
+        logoDataUrl: settingsLogoDataUrl,
+      },
+      pdf: {
+        accentColor: els.settingsPdfAccentColor.value,
+        textColor: els.settingsPdfTextColor.value,
+        softBackgroundColor: els.settingsPdfSoftColor.value,
+        title: els.settingsPdfTitle.value.trim() || "Cotización",
+        clientMessage: els.settingsPdfMessage.value.trim(),
+        visibility,
+      },
+      quotation: {
+        defaultMultiplier: parseFloat(els.settingsMultiplier.value),
+        depositPercentage: parseInt(els.settingsDeposit.value, 10),
+        validityDays: parseInt(els.settingsValidity.value, 10),
+        autoRoundPrice: els.settingsAutoRound.checked,
+        initialStatus: els.settingsInitialStatus.value,
+      },
+    };
+  }
+
+  function handleSaveSettings(event) {
+    event.preventDefault();
+    const next = collectSettingsForm();
+    if (!utils.isPositiveNumber(next.quotation.defaultMultiplier)) return showToast("El multiplicador debe ser mayor a 0");
+    if (!Number.isInteger(next.quotation.depositPercentage) || next.quotation.depositPercentage < 0 || next.quotation.depositPercentage > 100) return showToast("El abono debe estar entre 0% y 100%");
+    if (!Number.isInteger(next.quotation.validityDays) || next.quotation.validityDays < 1) return showToast("La validez debe ser de al menos 1 día");
+    K3D.settings.save(next);
+    els.quoteMultiplierInput.value = next.quotation.defaultMultiplier;
+    markActiveChip(els.quoteMultiplierChips, next.quotation.defaultMultiplier);
+    updateBreakdownLabels();
+    showToast("Configuración guardada correctamente");
+  }
+
+  function downloadJson(data, filename) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function initSettingsView() {
+    els.settingsInitialStatus.innerHTML = orders.STATUSES.map((status) => `<option value="${status.key}">${status.label}</option>`).join("");
+    els.settingsForm.addEventListener("submit", handleSaveSettings);
+    els.settingsChooseLogoBtn.addEventListener("click", () => els.settingsLogoInput.click());
+    els.settingsRemoveLogoBtn.addEventListener("click", () => renderLogoPreview(""));
+    els.settingsLogoInput.addEventListener("change", () => {
+      const file = els.settingsLogoInput.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { showToast("El logo no debe superar 2 MB"); els.settingsLogoInput.value = ""; return; }
+      const reader = new FileReader();
+      reader.onload = () => renderLogoPreview(String(reader.result));
+      reader.onerror = () => showToast("No se pudo leer el logo");
+      reader.readAsDataURL(file);
+    });
+    [[els.settingsPdfAccentColor, els.settingsPdfAccentCode], [els.settingsPdfTextColor, els.settingsPdfTextCode], [els.settingsPdfSoftColor, els.settingsPdfSoftCode]].forEach(([input, code]) => input.addEventListener("input", () => updateColorCode(input, code)));
+
+    els.settingsExportBackupBtn.addEventListener("click", () => {
+      const backup = K3D.storage.createBackup();
+      downloadJson(backup, `kraken3d-respaldo-${new Date().toISOString().slice(0, 10)}.json`);
+      renderBackupStats();
+      showToast("Respaldo exportado correctamente");
+    });
+    els.settingsImportBackupBtn.addEventListener("click", () => els.settingsImportBackupInput.click());
+    els.settingsImportBackupInput.addEventListener("change", () => {
+      const file = els.settingsImportBackupInput.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const backup = JSON.parse(String(reader.result));
+          K3D.storage.restoreBackup(backup);
+          renderSettingsView(); refreshListViews(); updateBreakdownLabels();
+          showToast("Respaldo importado correctamente");
+        } catch (error) { console.error(error); showToast(error.message || "No se pudo importar el respaldo"); }
+        finally { els.settingsImportBackupInput.value = ""; }
+      };
+      reader.readAsText(file);
+    });
+    els.settingsDeleteDataBtn.addEventListener("click", () => showConfirmModal({
+      title: "Eliminar todos los datos",
+      message: "Se eliminarán todos los trabajos guardados y el historial local. La configuración de empresa se conservará.",
+      confirmLabel: "Eliminar datos",
+      onConfirm: () => { K3D.storage.clearAllData(); refreshListViews(); renderBackupStats(); showToast("Todos los trabajos fueron eliminados"); },
+    }));
+    els.settingsResetBtn.addEventListener("click", () => showConfirmModal({
+      title: "Restablecer configuración",
+      message: "Se recuperarán los valores predeterminados. Los trabajos guardados no se eliminarán.",
+      confirmLabel: "Restablecer",
+      onConfirm: () => { K3D.settings.reset(); renderSettingsView(); updateBreakdownLabels(); showToast("Configuración restablecida"); },
+    }));
+    renderSettingsView();
+  }
+
   /* ---------------------------------------------------------------- */
   /* Init general                                                         */
   /* ---------------------------------------------------------------- */
@@ -915,6 +1125,7 @@ K3D.ui = (function () {
       initConfirmModal();
       initNewQuoteView();
       initHistoryView();
+      initSettingsView();
       renderDashboard();
     } catch (error) {
       console.error("Error inicializando la app Kraken 3D:", error);

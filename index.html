@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kraken 3D · Panel interno</title>
+  <title>K3D · Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link
     href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
@@ -36,9 +36,9 @@
           sustituye assets/logo-placeholder.svg, o cambia el src de #logoImg.
           Recomendado: imagen cuadrada, fondo transparente, mínimo 256x256px.
         -->
-        <img id="logoImg" class="sidebar__logo" src="assets/logo/Kraken3D.svg" alt="Logo Kraken 3D">
+        <img id="logoImg" class="sidebar__logo" src="" alt="Logo Kraken 3D">
         <div class="sidebar__brand-text">
-          <div class="sidebar__brand-name">Kraken 3D<span class="dot">.</span></div>
+          <div class="sidebar__brand-name">Tu Empresa<span class="dot">.</span></div>
           <div class="sidebar__brand-tag">Panel interno</div>
         </div>
       </div>
@@ -56,12 +56,12 @@
         <button type="button" class="nav-item" data-view="history">
           <span class="nav-item__icon" aria-hidden="true">◷</span> Historial
         </button>
-        <button type="button" class="nav-item nav-item--disabled" data-view="settings" disabled title="Próximamente">
+        <button type="button" class="nav-item" data-view="settings">
           <span class="nav-item__icon" aria-hidden="true">⚙</span> Configuración
         </button>
       </nav>
 
-      <div class="sidebar__footer">Kraken 3D · uso interno</div>
+      <div class="sidebar__footer"> Made by Kraken 3D · ©2026</div>
     </aside>
 
     <!-- ============================================================= -->
@@ -119,7 +119,7 @@
         <header class="view__header">
           <div>
             <h1>Nueva Cotización</h1>
-            <p class="view__subtitle">Cliente, estimador y precio final.</p>
+            <p class="view__subtitle">Cliente, estimador y precio final — en ese orden, de izquierda a derecha</p>
           </div>
         </header>
 
@@ -336,18 +336,177 @@
         <p class="empty-state" id="historyEmptyState" hidden>No hay trabajos en el historial todavía.</p>
       </section>
 
-      <!-- ========================= CONFIGURACIÓN (placeholder) ========================= -->
+      <!-- ========================= CONFIGURACIÓN ========================= -->
       <section class="view" id="view-settings" data-view="settings">
         <header class="view__header">
           <div>
             <h1>Configuración</h1>
-            <p class="view__subtitle">Próximamente</p>
+            <p class="view__subtitle">Personaliza la empresa, las cotizaciones, el PDF y los respaldos</p>
           </div>
         </header>
-        <div class="panel">
-          <p>Esta sección estará disponible en una futura versión (datos de la empresa, respaldo/restauración, migración
-            a base de datos).</p>
-        </div>
+
+        <form id="settingsForm" class="settings-layout" novalidate>
+          <section class="card settings-card settings-card--wide">
+            <div class="settings-card__header">
+              <div>
+                <h2 class="card__title">Identidad de la empresa</h2>
+                <p class="card__subtitle">Información utilizada en las cotizaciones exportadas</p>
+              </div>
+            </div>
+
+            <div class="settings-company-grid">
+              <div class="logo-uploader">
+                <div class="logo-preview" id="settingsLogoPreview">
+                  <span>Sin logo</span>
+                </div>
+                <input type="file" id="settingsLogoInput" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+                <button type="button" class="btn btn--ghost" id="settingsChooseLogoBtn">Seleccionar logo</button>
+                <button type="button" class="link-btn settings-remove-logo" id="settingsRemoveLogoBtn">Quitar
+                  logo</button>
+                <span class="field__hint">PNG, JPG, WebP o SVG. Se almacena localmente.</span>
+              </div>
+
+              <div class="details-grid">
+                <div class="field">
+                  <label for="settingsCompanyName">Nombre de la empresa</label>
+                  <div class="input-shell"><input id="settingsCompanyName" type="text" autocomplete="organization">
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="settingsCompanyEmail">Correo</label>
+                  <div class="input-shell"><input id="settingsCompanyEmail" type="email" autocomplete="email"></div>
+                </div>
+                <div class="field">
+                  <label for="settingsCompanyPhone">Teléfono</label>
+                  <div class="input-shell"><input id="settingsCompanyPhone" type="tel" autocomplete="tel"></div>
+                </div>
+                <div class="field">
+                  <label for="settingsCompanyInstagram">Instagram / red social</label>
+                  <div class="input-shell"><input id="settingsCompanyInstagram" type="text" autocomplete="off"></div>
+                </div>
+                <div class="field settings-field--full">
+                  <label for="settingsCompanyAddress">Dirección</label>
+                  <div class="input-shell"><input id="settingsCompanyAddress" type="text" autocomplete="street-address">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card settings-card">
+            <h2 class="card__title">Apariencia del PDF</h2>
+            <p class="card__subtitle">Colores principales de la cotización</p>
+            <div class="color-settings-grid">
+              <label class="color-field" for="settingsPdfAccentColor">
+                <span>Color principal</span>
+                <span class="color-control"><input id="settingsPdfAccentColor" type="color"><code
+                    id="settingsPdfAccentCode">#00b06c</code></span>
+              </label>
+              <label class="color-field" for="settingsPdfTextColor">
+                <span>Color de texto</span>
+                <span class="color-control"><input id="settingsPdfTextColor" type="color"><code
+                    id="settingsPdfTextCode">#141414</code></span>
+              </label>
+              <label class="color-field" for="settingsPdfSoftColor">
+                <span>Fondo destacado</span>
+                <span class="color-control"><input id="settingsPdfSoftColor" type="color"><code
+                    id="settingsPdfSoftCode">#f6faf8</code></span>
+              </label>
+            </div>
+          </section>
+
+          <section class="card settings-card">
+            <h2 class="card__title">Reglas de cotización</h2>
+            <p class="card__subtitle">Valores predeterminados para nuevas cotizaciones</p>
+            <div class="details-grid">
+              <div class="field">
+                <label for="settingsMultiplier">Multiplicador predeterminado</label>
+                <div class="input-shell"><span class="input-prefix">×</span><input id="settingsMultiplier" type="number"
+                    min="0.1" step="0.1" inputmode="decimal"></div>
+              </div>
+              <div class="field">
+                <label for="settingsDeposit">Porcentaje de abono</label>
+                <div class="input-shell"><input id="settingsDeposit" type="number" min="0" max="100" step="1"
+                    inputmode="numeric"><span class="input-suffix">%</span></div>
+              </div>
+              <div class="field">
+                <label for="settingsValidity">Validez</label>
+                <div class="input-shell"><input id="settingsValidity" type="number" min="1" step="1"
+                    inputmode="numeric"><span class="input-suffix">días</span></div>
+              </div>
+              <div class="field">
+                <label for="settingsInitialStatus">Estado inicial</label>
+                <div class="select-shell"><select id="settingsInitialStatus"></select></div>
+              </div>
+            </div>
+            <label class="setting-toggle">
+              <span><strong>Redondeo automático</strong><small>Aplica el redondeo comercial al usar el estimado como
+                  precio final.</small></span>
+              <input type="checkbox" id="settingsAutoRound"><span class="toggle-ui"></span>
+            </label>
+          </section>
+
+          <section class="card settings-card settings-card--wide">
+            <h2 class="card__title">Contenido del PDF</h2>
+            <p class="card__subtitle">Texto y campos que aparecerán en la cotización</p>
+            <div class="field">
+              <label for="settingsPdfTitle">Título del documento</label>
+              <div class="input-shell"><input id="settingsPdfTitle" type="text"></div>
+            </div>
+            <div class="field">
+              <label for="settingsPdfMessage">Texto predeterminado para el cliente</label>
+              <div class="textarea-shell"><textarea id="settingsPdfMessage" rows="4"></textarea></div>
+            </div>
+            <div class="visibility-grid" id="settingsVisibilityGrid">
+              <label class="check-option"><input type="checkbox" data-visibility="companyEmail"><span>Correo de
+                  empresa</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="companyPhone"><span>Teléfono de
+                  empresa</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="companyInstagram"><span>Instagram /
+                  red social</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="companyAddress"><span>Dirección de
+                  empresa</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="clientContact"><span>Contacto del
+                  cliente</span></label>
+              <label class="check-option"><input type="checkbox"
+                  data-visibility="material"><span>Material</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="color"><span>Color</span></label>
+              <label class="check-option"><input type="checkbox"
+                  data-visibility="quantity"><span>Cantidad</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="estimatedTime"><span>Tiempo
+                  estimado</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="priceBreakdown"><span>Desglose de
+                  abono y saldo</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="clientMessage"><span>Texto para el
+                  cliente</span></label>
+              <label class="check-option"><input type="checkbox" data-visibility="footer"><span>Pie de
+                  página</span></label>
+            </div>
+          </section>
+
+          <section class="card settings-card settings-card--wide">
+            <h2 class="card__title">Datos y respaldo</h2>
+            <p class="card__subtitle">Protege o restaura la información almacenada en este navegador</p>
+            <div class="backup-stats">
+              <div class="backup-stat"><span class="backup-stat__value" id="settingsOrdersCount">0</span><span
+                  class="backup-stat__label">trabajos guardados</span></div>
+              <div class="backup-stat"><span class="backup-stat__value backup-stat__value--date"
+                  id="settingsLastBackup">Nunca</span><span class="backup-stat__label">último respaldo</span></div>
+            </div>
+            <div class="settings-actions">
+              <button type="button" class="btn btn--ghost" id="settingsExportBackupBtn">Exportar JSON</button>
+              <button type="button" class="btn btn--ghost" id="settingsImportBackupBtn">Importar respaldo</button>
+              <input type="file" id="settingsImportBackupInput" accept="application/json,.json" hidden>
+              <button type="button" class="btn btn--danger-outline" id="settingsDeleteDataBtn">Eliminar todos los
+                datos</button>
+            </div>
+          </section>
+
+          <div class="settings-footer">
+            <button type="button" class="btn btn--ghost" id="settingsResetBtn">Restablecer configuración</button>
+            <button type="submit" class="btn btn--primary" id="settingsSaveBtn">Guardar configuración</button>
+          </div>
+        </form>
       </section>
 
     </main>
@@ -375,6 +534,7 @@
   <!-- Orden de carga: utilidades y datos primero, UI al final -->
   <script src="js/utils.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/settings.js"></script>
   <script src="js/calculator.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/orders.js"></script>
