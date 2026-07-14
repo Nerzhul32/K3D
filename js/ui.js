@@ -29,8 +29,13 @@ K3D.ui = (function () {
     clearSearchBtn: document.getElementById("clearSearchBtn"),
     dashboardContent: document.getElementById("dashboardContent"),
     metricsGrid: document.getElementById("metricsGrid"),
+    dashboardColumns: document.getElementById("dashboardColumns"),
+    dashboardEmpty: document.getElementById("dashboardEmpty"),
     latestJobsGrid: document.getElementById("latestJobsGrid"),
     activityList: document.getElementById("activityList"),
+    dashboardNewQuoteBtn: document.getElementById("dashboardNewQuoteBtn"),
+    dashboardJobsBtn: document.getElementById("dashboardJobsBtn"),
+    dashboardSettingsBtn: document.getElementById("dashboardSettingsBtn"),
 
     // Nueva Cotización
     quoteClientNameInput: document.getElementById("quoteClientNameInput"),
@@ -331,10 +336,10 @@ K3D.ui = (function () {
    * `interactive: true` agrega el selector de estado y el botón de eliminar
    * (usado en "Trabajos" e "Historial").
    */
-  function createJobCard(order, { interactive = false } = {}) {
+  function createJobCard(order, { interactive = false, dashboardCard = false } = {}) {
     const statusInfo = orders.getStatusInfo(order.status);
     const card = document.createElement("article");
-    card.className = "job-card";
+    card.className = `job-card ${dashboardCard ? "job-card--dashboard" : ""}`.trim();
 
     const badge = interactive
       ? `
@@ -350,21 +355,52 @@ K3D.ui = (function () {
       ? `<button type="button" class="job-card__delete" title="Eliminar trabajo" aria-label="Eliminar trabajo">✕</button>`
       : "";
 
-    card.innerHTML = `
-      <div class="job-card__top">
-        <span class="job-card__id">${order.id}</span>
-        <div class="job-card__top-actions">
-          ${badge}
-          ${deleteButton}
+    if (dashboardCard) {
+      card.innerHTML = `
+        <div class="job-card__top">
+          <span class="job-card__id">${order.id}</span>
         </div>
-      </div>
-      <h3 class="job-card__client">${utils.escapeHtml(order.client?.name || "Sin nombre")}</h3>
-      <p class="job-card__description">${utils.escapeHtml(utils.truncate(order.job?.description || "Sin descripción", 70))}</p>
-      <div class="job-card__bottom">
-        <span class="job-card__price">${utils.formatCLP(order.pricing?.finalPrice || 0)}</span>
-        <span class="job-card__date">${utils.formatDate(order.createdAt)}</span>
-      </div>
-    `;
+        <h3 class="job-card__client">${utils.escapeHtml(order.client?.name || "Sin nombre")}</h3>
+        <p class="job-card__description">${utils.escapeHtml(utils.truncate(order.job?.description || "Sin descripción", 88))}</p>
+        <div class="job-card__meta-grid">
+          <div class="job-card__meta-item">
+            <span class="job-card__meta-label">Estado</span>
+            ${badge}
+          </div>
+          <div class="job-card__meta-item">
+            <span class="job-card__meta-label">Fecha</span>
+            <span class="job-card__date">${utils.formatDate(order.createdAt)}</span>
+          </div>
+        </div>
+        <div class="job-card__bottom job-card__bottom--dashboard">
+          <div class="job-card__price-block">
+            <span class="job-card__meta-label">Precio</span>
+            <span class="job-card__price">${utils.formatCLP(order.pricing?.finalPrice || 0)}</span>
+          </div>
+          <button type="button" class="btn btn--ghost job-card__view">Ver trabajo</button>
+        </div>
+      `;
+    } else {
+      card.innerHTML = `
+        <div class="job-card__top">
+          <span class="job-card__id">${order.id}</span>
+          <div class="job-card__top-actions">
+            ${badge}
+            ${deleteButton}
+          </div>
+        </div>
+        <h3 class="job-card__client">${utils.escapeHtml(order.client?.name || "Sin nombre")}</h3>
+        <p class="job-card__description">${utils.escapeHtml(utils.truncate(order.job?.description || "Sin descripción", 70))}</p>
+        <div class="job-card__bottom">
+          <span class="job-card__price">${utils.formatCLP(order.pricing?.finalPrice || 0)}</span>
+          <span class="job-card__date">${utils.formatDate(order.createdAt)}</span>
+        </div>
+      `;
+    }
+
+    if (dashboardCard) {
+      card.querySelector(".job-card__view")?.addEventListener("click", () => switchView("jobs"));
+    }
 
     if (interactive) {
       const select = card.querySelector(".status-select");
@@ -449,11 +485,11 @@ K3D.ui = (function () {
   function renderMetrics() {
     const m = dashboard.computeMetrics();
     const cards = [
-      { label: "Cotizaciones pendientes", value: m.pendingQuotes, icon: "✎" },
-      { label: "Trabajos en producción", value: m.printing, icon: "⏱" },
-      { label: "Listos para entregar", value: m.readyForDelivery, icon: "▤" },
-      { label: "Entregados este mes", value: m.deliveredThisMonth, icon: "✓" },
-      { label: "Ingresos del mes", value: utils.formatCLP(m.incomeThisMonth), icon: "$", isCurrency: true },
+      { label: "Pendientes", value: m.pendingQuotes, icon: "PE" },
+      { label: "En curso", value: m.printing, icon: "EC" },
+      { label: "Listos para entrega", value: m.readyForDelivery, icon: "LE" },
+      { label: "Cerrados este mes", value: m.deliveredThisMonth, icon: "CM" },
+      { label: "Ingresos del mes", value: utils.formatCLP(m.incomeThisMonth), icon: "CLP", isCurrency: true },
     ];
 
     els.metricsGrid.innerHTML = cards
@@ -473,11 +509,10 @@ K3D.ui = (function () {
     els.latestJobsGrid.innerHTML = "";
 
     if (latest.length === 0) {
-      els.latestJobsGrid.innerHTML = `<p class="empty-state">Todavía no hay trabajos guardados.</p>`;
       return;
     }
 
-    latest.forEach((order) => els.latestJobsGrid.appendChild(createJobCard(order)));
+    latest.forEach((order) => els.latestJobsGrid.appendChild(createJobCard(order, { dashboardCard: true })));
   }
 
   function renderActivity() {
@@ -485,7 +520,7 @@ K3D.ui = (function () {
     els.activityList.innerHTML = "";
 
     if (activity.length === 0) {
-      els.activityList.innerHTML = `<li class="activity-item activity-item--empty">Sin actividad todavía.</li>`;
+      els.activityList.innerHTML = `<li class="activity-item activity-item--empty">Aún no hay actividad para mostrar.</li>`;
       return;
     }
 
@@ -503,8 +538,29 @@ K3D.ui = (function () {
 
   function renderDashboard() {
     renderMetrics();
+    const hasOrders = dashboard.getLatestOrders(1).length > 0;
+
+    els.dashboardColumns.hidden = !hasOrders;
+    els.dashboardEmpty.hidden = hasOrders;
+
+    if (!hasOrders) {
+      els.latestJobsGrid.innerHTML = "";
+      els.activityList.innerHTML = "";
+      return;
+    }
+
     renderLatestJobs();
     renderActivity();
+  }
+
+  function initDashboardShortcuts() {
+    [
+      [els.dashboardNewQuoteBtn, "new-quote"],
+      [els.dashboardJobsBtn, "jobs"],
+      [els.dashboardSettingsBtn, "settings"],
+    ].forEach(([button, viewName]) => {
+      button?.addEventListener("click", () => switchView(viewName));
+    });
   }
 
   /* ---------------------------------------------------------------- */
@@ -1219,6 +1275,7 @@ K3D.ui = (function () {
     try {
       initSidebarToggle();
       initNavigation();
+      initDashboardShortcuts();
       initGlobalSearch();
       initConfirmModal();
       initNewQuoteView();
