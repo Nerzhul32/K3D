@@ -790,7 +790,7 @@ K3D.ui = (function () {
       els.quoteBreakdownSaldo.textContent = "$0";
       return;
     }
-    const depositPercentage = K3D.settings.get().quotation.depositPercentage;
+    const depositPercentage = Math.min(100, Math.max(0, Number(K3D.settings.get().quotation.depositPercentage) || 0));
     const abono = total * (depositPercentage / 100);
     els.quoteBreakdownTotal.textContent = utils.formatCLP(total);
     els.quoteBreakdownAbono.textContent = utils.formatCLP(abono);

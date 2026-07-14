@@ -91,6 +91,8 @@ body {
   display: flex;
   flex-direction: column;
   padding: 22px 16px;
+  transition: width 0.25s ease, padding 0.25s ease;
+  overflow: hidden;
 }
 
 .sidebar__brand {
@@ -232,17 +234,22 @@ body {
   display: block;
 }
 
-#view-settings.is-active,
-#view-dashboard.is-active,
-#view-new-quote.is-active,
-#view-jobs.is-active,
-#view-history.is-active {
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding-right: 6px;
-  padding-bottom: 8px;
+/* Scroll interno de vistas: exclusivo de escritorio. En móvil el único
+   scroll principal debe ser el del body (ver @media max-width: 860px), por
+   lo que esta regla no debe aplicarse fuera de min-width: 861px. */
+@media (min-width: 861px) {
+  #view-settings.is-active,
+  #view-dashboard.is-active,
+  #view-new-quote.is-active,
+  #view-jobs.is-active,
+  #view-history.is-active {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding-right: 6px;
+    padding-bottom: 8px;
+  }
 }
 
 #view-settings.is-active {
@@ -1239,11 +1246,6 @@ select:focus-visible {
   }
 }
 
-.sidebar {
-  transition: width 0.25s ease, padding 0.25s ease;
-  overflow: hidden;
-}
-
 .sidebar-toggle {
   width: 38px;
   height: 38px;
@@ -1597,14 +1599,16 @@ canvas {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
 
-.dashboard-columns,
-.workspace,
 .details-grid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
+.dashboard-columns {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
 .workspace {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
 }
 
 .job-card__top,
