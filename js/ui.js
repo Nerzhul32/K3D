@@ -254,7 +254,7 @@ K3D.ui = (function () {
      Reemplaza a confirm() del navegador. Uso:
        showConfirmModal({
          title: "Cancelar trabajo",
-         message: "¿Seguro que quieres cancelar K3D-0012? Esta acción no se puede deshacer.",
+         message: "¿Seguro que quieres cancelar PG-0012? Esta acción no se puede deshacer.",
          confirmLabel: "Cancelar trabajo",
          onConfirm: () => { ... },
          onCancel: () => { ... }, // opcional

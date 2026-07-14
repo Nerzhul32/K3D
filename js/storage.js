@@ -2,11 +2,43 @@
    storage.js — Persistencia local de trabajos, configuración y respaldos.
    ========================================================================== */
 K3D.storage = (function () {
-  const ORDERS_KEY = "kraken3d_orders";
-  const COUNTER_KEY = "kraken3d_order_counter";
-  const LAST_DOLAR_KEY = "kraken3d_last_dolar";
-  const SETTINGS_KEY = "kraken3d_settings";
-  const LAST_BACKUP_KEY = "kraken3d_last_backup";
+  const STORAGE_PREFIX = "panel_gestion";
+  const KEYS = {
+    orders: `${STORAGE_PREFIX}_orders`,
+    counter: `${STORAGE_PREFIX}_order_counter`,
+    lastDolar: `${STORAGE_PREFIX}_last_dolar`,
+    settings: `${STORAGE_PREFIX}_settings`,
+    lastBackup: `${STORAGE_PREFIX}_last_backup`,
+  };
+
+  function safeGetItem(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (error) {
+      console.error("Error leyendo datos desde localStorage:", error);
+      return null;
+    }
+  }
+
+  function safeSetItem(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch (error) {
+      console.error("Error guardando datos en localStorage:", error);
+      return false;
+    }
+  }
+
+  function safeRemoveItem(key) {
+    try {
+      localStorage.removeItem(key);
+      return true;
+    } catch (error) {
+      console.error("Error eliminando datos de localStorage:", error);
+      return false;
+    }
+  }
 
   function safeParse(raw, fallback = null) {
     try { return raw ? JSON.parse(raw) : fallback; }
@@ -14,18 +46,20 @@ K3D.storage = (function () {
   }
 
   function getAllOrders() {
-    return safeParse(localStorage.getItem(ORDERS_KEY), []);
+    return safeParse(safeGetItem(KEYS.orders), []);
   }
 
   function saveAllOrders(orders) {
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(Array.isArray(orders) ? orders : []));
+    safeSetItem(KEYS.orders, JSON.stringify(Array.isArray(orders) ? orders : []));
   }
 
+  const ORDER_ID_PREFIX = "PG";
+
   function getNextId() {
-    const current = parseInt(localStorage.getItem(COUNTER_KEY) || "0", 10);
+    const current = parseInt(safeGetItem(KEYS.counter) || "0", 10);
     const next = current + 1;
-    localStorage.setItem(COUNTER_KEY, String(next));
-    return `K3D-${String(next).padStart(4, "0")}`;
+    safeSetItem(KEYS.counter, String(next));
+    return `${ORDER_ID_PREFIX}-${String(next).padStart(4, "0")}`;
   }
 
   function createOrder(orderData) {
@@ -61,27 +95,27 @@ K3D.storage = (function () {
   }
 
   function setLastValidDolar(value) {
-    localStorage.setItem(LAST_DOLAR_KEY, JSON.stringify({ value, timestamp: new Date().toISOString() }));
+    safeSetItem(KEYS.lastDolar, JSON.stringify({ value, timestamp: new Date().toISOString() }));
   }
 
   function getLastValidDolar() {
-    return safeParse(localStorage.getItem(LAST_DOLAR_KEY), null);
+    return safeParse(safeGetItem(KEYS.lastDolar), null);
   }
 
   function getSettings() {
-    return safeParse(localStorage.getItem(SETTINGS_KEY), null);
+    return safeParse(safeGetItem(KEYS.settings), null);
   }
 
   function saveSettings(settings) {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    safeSetItem(KEYS.settings, JSON.stringify(settings ?? {}));
   }
 
   function resetSettings() {
-    localStorage.removeItem(SETTINGS_KEY);
+    safeRemoveItem(KEYS.settings);
   }
 
   function getLastBackupDate() {
-    return localStorage.getItem(LAST_BACKUP_KEY) || null;
+    return safeGetItem(KEYS.lastBackup) || null;
   }
 
   function createBackup() {
@@ -93,37 +127,57 @@ K3D.storage = (function () {
       data: {
         orders: getAllOrders(),
         settings: getSettings(),
-        counter: parseInt(localStorage.getItem(COUNTER_KEY) || "0", 10),
+        counter: parseInt(safeGetItem(KEYS.counter) || "0", 10),
         lastDolar: getLastValidDolar(),
       },
     };
-    localStorage.setItem(LAST_BACKUP_KEY, timestamp);
+    safeSetItem(KEYS.lastBackup, timestamp);
     return backup;
   }
 
   function restoreBackup(backup) {
-    if (!backup || !["Panel de gestión", "Kraken 3D"].includes(backup.app) || !backup.data || !Array.isArray(backup.data.orders)) {
+    if (!backup || typeof backup.app !== "string" || !backup.data || !Array.isArray(backup.data.orders)) {
       throw new Error("El archivo no es un respaldo válido del panel");
     }
+
     saveAllOrders(backup.data.orders);
-    localStorage.setItem(COUNTER_KEY, String(Number.isFinite(backup.data.counter) ? backup.data.counter : backup.data.orders.length));
-    if (backup.data.settings) saveSettings(backup.data.settings); else resetSettings();
-    if (backup.data.lastDolar) localStorage.setItem(LAST_DOLAR_KEY, JSON.stringify(backup.data.lastDolar));
-    else localStorage.removeItem(LAST_DOLAR_KEY);
-    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+
+    const parsedCounter = Number(backup.data.counter);
+    safeSetItem(KEYS.counter, String(Number.isFinite(parsedCounter) ? parsedCounter : backup.data.orders.length));
+
+    if (backup.data.settings) saveSettings(backup.data.settings);
+    else resetSettings();
+
+    if (backup.data.lastDolar) safeSetItem(KEYS.lastDolar, JSON.stringify(backup.data.lastDolar));
+    else safeRemoveItem(KEYS.lastDolar);
+
+    safeSetItem(KEYS.lastBackup, new Date().toISOString());
   }
 
   function clearAllData() {
-    localStorage.removeItem(ORDERS_KEY);
-    localStorage.removeItem(COUNTER_KEY);
-    localStorage.removeItem(LAST_DOLAR_KEY);
-    localStorage.removeItem(LAST_BACKUP_KEY);
+    safeRemoveItem(KEYS.orders);
+    safeRemoveItem(KEYS.counter);
+    safeRemoveItem(KEYS.lastDolar);
+    safeRemoveItem(KEYS.settings);
+    safeRemoveItem(KEYS.lastBackup);
   }
 
   return {
-    getAllOrders, saveAllOrders, createOrder, updateOrder, deleteOrder, getOrderById, getNextId,
-    setLastValidDolar, getLastValidDolar,
-    getSettings, saveSettings, resetSettings,
-    getLastBackupDate, createBackup, restoreBackup, clearAllData,
+    getAllOrders,
+    saveAllOrders,
+    createOrder,
+    updateOrder,
+    deleteOrder,
+    getOrderById,
+    getNextId,
+    setLastValidDolar,
+    getLastValidDolar,
+    getSettings,
+    saveSettings,
+    resetSettings,
+    getLastBackupDate,
+    createBackup,
+    restoreBackup,
+    clearAllData,
   };
 })();
