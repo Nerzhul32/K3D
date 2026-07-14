@@ -351,6 +351,10 @@ K3D.ui = (function () {
         </select>`
       : `<span class="status-badge" style="--status-color: ${statusInfo.color}">${statusInfo.label}</span>`;
 
+    const downloadPdfButton = interactive
+      ? `<button type="button" class="job-card__pdf" title="Descargar PDF" aria-label="Descargar PDF">⇩</button>`
+      : "";
+
     const deleteButton = interactive
       ? `<button type="button" class="job-card__delete" title="Eliminar trabajo" aria-label="Eliminar trabajo">✕</button>`
       : "";
@@ -386,6 +390,7 @@ K3D.ui = (function () {
           <span class="job-card__id">${order.id}</span>
           <div class="job-card__top-actions">
             ${badge}
+            ${downloadPdfButton}
             ${deleteButton}
           </div>
         </div>
@@ -403,6 +408,16 @@ K3D.ui = (function () {
     }
 
     if (interactive) {
+      card.querySelector(".job-card__pdf")?.addEventListener("click", () => {
+        try {
+          pdf.exportQuotationPdf(order, els.logoImg);
+          showToast(`PDF de ${order.id} generado correctamente`);
+        } catch (error) {
+          console.error("Error generando PDF del trabajo:", error);
+          showToast(getUserFacingErrorMessage(error, "No se pudo generar el PDF"));
+        }
+      });
+
       const select = card.querySelector(".status-select");
       const previousValue = order.status;
 
@@ -608,11 +623,11 @@ K3D.ui = (function () {
   }
 
   /* ---------------------------------------------------------------- */
-  /* Nueva Cotización — conversor/estimador (columna centro)             */
+  /* Nueva Cotización — conversor de referencia (columna centro)          */
   /* ---------------------------------------------------------------- */
 
   async function fetchDolarIntoQuoteForm() {
-    setFxStatus("loading", "Consultando dólar observado…");
+    setFxStatus("loading", "Consultando tipo de cambio…");
     els.quoteErrorBanner.hidden = true;
 
     try {
@@ -623,16 +638,16 @@ K3D.ui = (function () {
       try {
         K3D.storage.setLastValidDolar(valorDolar);
       } catch (error) {
-        console.warn("No se pudo guardar el dólar como respaldo:", error);
-        showToast(getUserFacingErrorMessage(error, "No se pudo guardar el dólar como respaldo"));
+        console.warn("No se pudo guardar el tipo de cambio como respaldo:", error);
+        showToast(getUserFacingErrorMessage(error, "No se pudo guardar el tipo de cambio como respaldo"));
       }
       els.quoteDolarInput.value = valorDolar.toFixed(2);
       els.quoteDolarHint.textContent = "Obtenido automáticamente desde mindicador.cl";
-      setFxStatus("ok", `Dólar observado: ${utils.formatCLP(valorDolar)}`);
+      setFxStatus("ok", `Tipo de cambio actual: ${utils.formatCLP(valorDolar)}`);
       setDolarSource("api");
-      markEstimateStaleIfNeeded(); // el dólar cambió: si ya había un estimado, queda desactualizado
+      markEstimateStaleIfNeeded(); // el tipo de cambio cambió: si ya había un estimado, queda desactualizado
     } catch (error) {
-      console.error("Error obteniendo el dólar observado:", error);
+      console.error("Error obteniendo el tipo de cambio:", error);
 
       // Falla la API: nunca se borra el último valor válido. Si existe uno
       // guardado, se usa como respaldo (dejando claro que es un valor
@@ -643,14 +658,14 @@ K3D.ui = (function () {
       if (stored) {
         els.quoteDolarInput.value = stored.value.toFixed(2);
         els.quoteDolarHint.textContent = `Sin conexión — usando el último valor guardado (${utils.formatDateTime(stored.timestamp)})`;
-        setFxStatus("error", "No se pudo actualizar el dólar. Usando el último valor guardado.");
+        setFxStatus("error", "No se pudo actualizar el tipo de cambio. Usando el último valor guardado.");
         setDolarSource("stored");
         markEstimateStaleIfNeeded();
       } else {
         els.quoteDolarInput.value = "";
         els.quoteDolarInput.placeholder = "Ingresa el valor manualmente";
         els.quoteDolarHint.textContent = "No se pudo obtener el valor automático. Ingrésalo tú mismo.";
-        setFxStatus("error", "No se pudo obtener el dólar automáticamente");
+        setFxStatus("error", "No se pudo obtener el tipo de cambio automáticamente");
         setDolarSource("manual");
       }
 
@@ -688,7 +703,7 @@ K3D.ui = (function () {
 
     if (!usdOk) { showToast("Ingresa un costo base válido en USD (mayor a 0)"); els.quoteUsdInput.focus(); return; }
     if (!multiplierOk) { showToast("Ingresa un multiplicador válido (mayor a 0)"); els.quoteMultiplierInput.focus(); return; }
-    if (!dolarOk) { showToast("Ingresa un valor de dólar válido (mayor a 0)"); els.quoteDolarInput.focus(); return; }
+    if (!dolarOk) { showToast("Ingresa un tipo de cambio válido (mayor a 0)"); els.quoteDolarInput.focus(); return; }
 
     const estimated = calculator.estimate(usd, multiplier, dolar);
     quoteState.estimatedCLP = estimated;
@@ -912,7 +927,7 @@ K3D.ui = (function () {
 
     els.quoteUsdInput.value = "";
     els.quoteEstimateValue.textContent = "$0";
-    els.quoteEstimateBreakdown.textContent = "Ingresa los valores y presiona «Calcular estimado»";
+    els.quoteEstimateBreakdown.textContent = "Ingresa los valores y presiona «Calcular referencia»";
     els.quoteEstimateContainer.classList.remove("estimate--stale");
     els.quoteUseAsFinalBtn.disabled = true;
     quoteState.estimatedCLP = null;

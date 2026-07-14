@@ -209,14 +209,14 @@
             </div>
           </section>
 
-          <!-- 2) CONVERSOR / ESTIMADOR — entrega solo una referencia -->
+          <!-- 2) CONVERSOR / REFERENCIA — herramienta auxiliar -->
           <section class="card card--converter">
-            <h2 class="card__title">Conversor / estimador</h2>
-            <p class="card__subtitle">Valor de referencia — no es el precio final</p>
+            <h2 class="card__title">Conversor de referencia</h2>
+            <p class="card__subtitle">Herramienta auxiliar para estimar un precio base</p>
 
             <div class="fx-status" id="quoteFxStatus" data-state="loading">
               <span class="fx-status__dot"></span>
-              <span class="fx-status__text" id="quoteFxStatusText">Consultando dólar observado…</span>
+              <span class="fx-status__text" id="quoteFxStatusText">Consultando tipo de cambio…</span>
             </div>
 
             <form id="quoteEstimateForm" class="form" novalidate>
@@ -246,8 +246,8 @@
 
               <div class="field">
                 <label for="quoteDolarInput">
-                  Dólar actual (CLP)
-                  <button type="button" id="quoteRefreshFx" class="link-btn" title="Actualizar dólar observado">↻
+                  Tipo de cambio (CLP)
+                  <button type="button" id="quoteRefreshFx" class="link-btn" title="Actualizar tipo de cambio">↻
                     actualizar</button>
                 </label>
                 <div class="input-shell">
@@ -262,23 +262,23 @@
               </div>
 
               <div class="error-banner" id="quoteErrorBanner" hidden>
-                <strong>No se pudo obtener el dólar automáticamente.</strong>
+                <strong>No se pudo obtener el tipo de cambio automáticamente.</strong>
                 <span>Ingresa el valor manualmente en el campo de arriba para continuar.</span>
               </div>
 
-              <button type="submit" class="btn btn--primary" id="quoteEstimateBtn">Calcular estimado</button>
+              <button type="submit" class="btn btn--primary" id="quoteEstimateBtn">Calcular referencia</button>
             </form>
 
             <div class="estimate" id="estimate">
-              <span class="estimate__label">Precio estimado</span>
+              <span class="estimate__label">Precio de referencia</span>
               <div class="estimate__value-row">
                 <span class="estimate__currency">CLP</span>
                 <span class="estimate__value" id="quoteEstimateValue">$0</span>
               </div>
               <div class="estimate__breakdown" id="quoteEstimateBreakdown">
-                Ingresa los valores y presiona «Calcular estimado»
+                Ingresa los valores y presiona «Calcular referencia»
               </div>
-              <span class="estimate__stale-notice">⚠ Estimado desactualizado — vuelve a calcular</span>
+              <span class="estimate__stale-notice">⚠ Referencia desactualizada — vuelve a calcular</span>
               <button type="button" class="btn btn--ghost btn--use-final" id="quoteUseAsFinalBtn" disabled>
                 Usar como precio final →
               </button>
