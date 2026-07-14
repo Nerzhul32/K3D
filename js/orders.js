@@ -15,7 +15,7 @@ K3D.orders = (function () {
   const STATUSES = [
     { key: "cotizado", label: "Cotizado", color: "#9aa3a8" },
     { key: "abono_recibido", label: "Abono recibido", color: "#ff8a4c" },
-    { key: "en_impresion", label: "En impresión", color: "#3aa0ff" },
+    { key: "en_impresion", label: "En producción", color: "#3aa0ff" },
     { key: "listo_entrega", label: "Listo para entrega", color: "#c792ea" },
     { key: "entregado", label: "Entregado", color: "#00e08a" },
     { key: "cancelado", label: "Cancelado", color: "#ff5d5d" },
@@ -49,7 +49,7 @@ K3D.orders = (function () {
   /**
    * Búsqueda global. Compara el texto ingresado contra: ID, nombre del
    * cliente, descripción, material, color y la etiqueta del estado (para
-   * que "En impresión" encuentre los trabajos con status "en_impresion").
+    * que "En producción" encuentre los trabajos con status "en_impresion").
    * Coincidencia parcial, sin distinguir mayúsculas ni tildes.
    */
   function search(query) {

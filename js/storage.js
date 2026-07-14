@@ -11,32 +11,50 @@ K3D.storage = (function () {
     lastBackup: `${STORAGE_PREFIX}_last_backup`,
   };
 
+  function buildStorageError(action, originalError) {
+    const isQuotaError =
+      originalError?.name === "QuotaExceededError" ||
+      originalError?.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+      originalError?.code === 22 ||
+      originalError?.code === 1014;
+
+    const error = new Error(
+      isQuotaError
+        ? "No se pudo completar la operación porque el almacenamiento local está lleno."
+        : "No se pudo acceder al almacenamiento local del navegador."
+    );
+
+    error.name = "StorageError";
+    error.code = isQuotaError ? "storage_quota_exceeded" : "storage_unavailable";
+    error.action = action;
+    error.cause = originalError;
+    return error;
+  }
+
   function safeGetItem(key) {
     try {
       return localStorage.getItem(key);
     } catch (error) {
       console.error("Error leyendo datos desde localStorage:", error);
-      return null;
+      throw buildStorageError("read", error);
     }
   }
 
   function safeSetItem(key, value) {
     try {
       localStorage.setItem(key, value);
-      return true;
     } catch (error) {
       console.error("Error guardando datos en localStorage:", error);
-      return false;
+      throw buildStorageError("write", error);
     }
   }
 
   function safeRemoveItem(key) {
     try {
       localStorage.removeItem(key);
-      return true;
     } catch (error) {
       console.error("Error eliminando datos de localStorage:", error);
-      return false;
+      throw buildStorageError("remove", error);
     }
   }
 
@@ -46,7 +64,12 @@ K3D.storage = (function () {
   }
 
   function getAllOrders() {
-    return safeParse(safeGetItem(KEYS.orders), []);
+    try {
+      return safeParse(safeGetItem(KEYS.orders), []);
+    } catch (error) {
+      console.error("No se pudieron leer los trabajos guardados:", error);
+      return [];
+    }
   }
 
   function saveAllOrders(orders) {
@@ -56,7 +79,12 @@ K3D.storage = (function () {
   const ORDER_ID_PREFIX = "PG";
 
   function getNextId() {
-    const current = parseInt(safeGetItem(KEYS.counter) || "0", 10);
+    let current = 0;
+    try {
+      current = parseInt(safeGetItem(KEYS.counter) || "0", 10);
+    } catch (error) {
+      console.error("No se pudo leer el contador de trabajos:", error);
+    }
     const next = current + 1;
     safeSetItem(KEYS.counter, String(next));
     return `${ORDER_ID_PREFIX}-${String(next).padStart(4, "0")}`;
@@ -99,11 +127,21 @@ K3D.storage = (function () {
   }
 
   function getLastValidDolar() {
-    return safeParse(safeGetItem(KEYS.lastDolar), null);
+    try {
+      return safeParse(safeGetItem(KEYS.lastDolar), null);
+    } catch (error) {
+      console.error("No se pudo leer el último valor de dólar guardado:", error);
+      return null;
+    }
   }
 
   function getSettings() {
-    return safeParse(safeGetItem(KEYS.settings), null);
+    try {
+      return safeParse(safeGetItem(KEYS.settings), null);
+    } catch (error) {
+      console.error("No se pudo leer la configuración guardada:", error);
+      return null;
+    }
   }
 
   function saveSettings(settings) {
@@ -115,7 +153,12 @@ K3D.storage = (function () {
   }
 
   function getLastBackupDate() {
-    return safeGetItem(KEYS.lastBackup) || null;
+    try {
+      return safeGetItem(KEYS.lastBackup) || null;
+    } catch (error) {
+      console.error("No se pudo leer la fecha del último respaldo:", error);
+      return null;
+    }
   }
 
   function createBackup() {

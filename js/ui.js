@@ -450,7 +450,7 @@ K3D.ui = (function () {
     const m = dashboard.computeMetrics();
     const cards = [
       { label: "Cotizaciones pendientes", value: m.pendingQuotes, icon: "✎" },
-      { label: "Trabajos en impresión", value: m.printing, icon: "⏱" },
+      { label: "Trabajos en producción", value: m.printing, icon: "⏱" },
       { label: "Listos para entregar", value: m.readyForDelivery, icon: "▤" },
       { label: "Entregados este mes", value: m.deliveredThisMonth, icon: "✓" },
       { label: "Ingresos del mes", value: utils.formatCLP(m.incomeThisMonth), icon: "$", isCurrency: true },
@@ -564,7 +564,12 @@ K3D.ui = (function () {
 
       // Éxito: se usa el valor fresco y se guarda como respaldo para la
       // próxima vez que la API falle.
-      K3D.storage.setLastValidDolar(valorDolar);
+      try {
+        K3D.storage.setLastValidDolar(valorDolar);
+      } catch (error) {
+        console.warn("No se pudo guardar el dólar como respaldo:", error);
+        showToast(getUserFacingErrorMessage(error, "No se pudo guardar el dólar como respaldo"));
+      }
       els.quoteDolarInput.value = valorDolar.toFixed(2);
       els.quoteDolarHint.textContent = "Obtenido automáticamente desde mindicador.cl";
       setFxStatus("ok", `Dólar observado: ${utils.formatCLP(valorDolar)}`);
@@ -625,7 +630,7 @@ K3D.ui = (function () {
     setFieldInvalid(els.quoteMultiplierInput, !multiplierOk);
     setFieldInvalid(els.quoteDolarInput, !dolarOk);
 
-    if (!usdOk) { showToast("Ingresa un precio Bambu Studio válido (mayor a 0)"); els.quoteUsdInput.focus(); return; }
+    if (!usdOk) { showToast("Ingresa un costo base válido en USD (mayor a 0)"); els.quoteUsdInput.focus(); return; }
     if (!multiplierOk) { showToast("Ingresa un multiplicador válido (mayor a 0)"); els.quoteMultiplierInput.focus(); return; }
     if (!dolarOk) { showToast("Ingresa un valor de dólar válido (mayor a 0)"); els.quoteDolarInput.focus(); return; }
 
@@ -777,7 +782,7 @@ K3D.ui = (function () {
       showToast("Cotización PDF exportada correctamente");
     } catch (error) {
       console.error(error);
-      showToast("Error al generar el PDF");
+      showToast(getUserFacingErrorMessage(error, "Error al generar el PDF"));
     } finally {
       setButtonLoading(els.quoteExportPdfBtn, false, "Exportar cotización PDF");
     }
@@ -802,7 +807,7 @@ K3D.ui = (function () {
       renderDashboard();
     } catch (error) {
       console.error("Error guardando la cotización:", error);
-      showToast("No se pudo guardar el trabajo");
+      showToast(getUserFacingErrorMessage(error, "No se pudo guardar el trabajo"));
     } finally {
       // Siempre se restaura el texto del botón, tanto si se guardó bien
       // (resetQuoteForm ya lo dejó deshabilitado) como si falló (sigue
@@ -821,6 +826,22 @@ K3D.ui = (function () {
   function setButtonLoading(buttonEl, isLoading, label) {
     buttonEl.classList.toggle("is-loading", isLoading);
     if (label) buttonEl.textContent = label;
+  }
+
+  function getUserFacingErrorMessage(error, fallbackMessage) {
+    if (error?.code === "storage_quota_exceeded") {
+      return "No se pudo completar la operación porque el almacenamiento local está lleno.";
+    }
+
+    if (error?.code === "storage_unavailable") {
+      return "No se pudo acceder al almacenamiento local del navegador.";
+    }
+
+    if (error?.message === "jsPDF no está disponible") {
+      return "No se pudo generar el PDF porque jsPDF no está disponible";
+    }
+
+    return error?.message || fallbackMessage;
   }
 
   function resetQuoteForm() {
@@ -1079,12 +1100,17 @@ K3D.ui = (function () {
     if (!utils.isPositiveNumber(next.quotation.defaultMultiplier)) return showToast("El multiplicador debe ser mayor a 0");
     if (!Number.isInteger(next.quotation.depositPercentage) || next.quotation.depositPercentage < 0 || next.quotation.depositPercentage > 100) return showToast("El abono debe estar entre 0% y 100%");
     if (!Number.isInteger(next.quotation.validityDays) || next.quotation.validityDays < 1) return showToast("La validez debe ser de al menos 1 día");
-    K3D.settings.save(next);
-    els.quoteMultiplierInput.value = next.quotation.defaultMultiplier;
-    markActiveChip(els.quoteMultiplierChips, next.quotation.defaultMultiplier);
-    updateBreakdownLabels();
-    applyCompanyBranding(next);
-    showToast("Configuración guardada correctamente");
+    try {
+      K3D.settings.save(next);
+      els.quoteMultiplierInput.value = next.quotation.defaultMultiplier;
+      markActiveChip(els.quoteMultiplierChips, next.quotation.defaultMultiplier);
+      updateBreakdownLabels();
+      applyCompanyBranding(next);
+      showToast("Configuración guardada correctamente");
+    } catch (error) {
+      console.error("Error guardando la configuración:", error);
+      showToast(getUserFacingErrorMessage(error, "No se pudo guardar la configuración"));
+    }
   }
 
   function downloadJson(data, filename) {
@@ -1116,10 +1142,15 @@ K3D.ui = (function () {
     [[els.settingsPdfAccentColor, els.settingsPdfAccentCode], [els.settingsPdfTextColor, els.settingsPdfTextCode], [els.settingsPdfSoftColor, els.settingsPdfSoftCode]].forEach(([input, code]) => input.addEventListener("input", () => updateColorCode(input, code)));
 
     els.settingsExportBackupBtn.addEventListener("click", () => {
-      const backup = K3D.storage.createBackup();
-      downloadJson(backup, `respaldo-panel-${new Date().toISOString().slice(0, 10)}.json`);
-      renderBackupStats();
-      showToast("Respaldo exportado correctamente");
+      try {
+        const backup = K3D.storage.createBackup();
+        downloadJson(backup, `respaldo-panel-${new Date().toISOString().slice(0, 10)}.json`);
+        renderBackupStats();
+        showToast("Respaldo exportado correctamente");
+      } catch (error) {
+        console.error("Error exportando el respaldo:", error);
+        showToast(getUserFacingErrorMessage(error, "No se pudo exportar el respaldo"));
+      }
     });
     els.settingsImportBackupBtn.addEventListener("click", () => els.settingsImportBackupInput.click());
     els.settingsImportBackupInput.addEventListener("change", () => {
@@ -1132,8 +1163,12 @@ K3D.ui = (function () {
           K3D.storage.restoreBackup(backup);
           renderSettingsView(); refreshListViews(); updateBreakdownLabels(); applyCompanyBranding();
           showToast("Respaldo importado correctamente");
-        } catch (error) { console.error(error); showToast(error.message || "No se pudo importar el respaldo"); }
+        } catch (error) { console.error(error); showToast(getUserFacingErrorMessage(error, "No se pudo importar el respaldo")); }
         finally { els.settingsImportBackupInput.value = ""; }
+      };
+      reader.onerror = () => {
+        els.settingsImportBackupInput.value = "";
+        showToast("No se pudo leer el archivo de respaldo");
       };
       reader.readAsText(file);
     });
@@ -1141,13 +1176,34 @@ K3D.ui = (function () {
       title: "Eliminar todos los datos",
       message: "Se eliminarán todos los trabajos guardados y el historial local. La configuración de empresa se conservará.",
       confirmLabel: "Eliminar datos",
-      onConfirm: () => { K3D.storage.clearAllData(); refreshListViews(); renderBackupStats(); showToast("Todos los trabajos fueron eliminados"); },
+      onConfirm: () => {
+        try {
+          K3D.storage.clearAllData();
+          refreshListViews();
+          renderBackupStats();
+          showToast("Todos los trabajos fueron eliminados");
+        } catch (error) {
+          console.error("Error eliminando los datos:", error);
+          showToast(getUserFacingErrorMessage(error, "No se pudieron eliminar los datos"));
+        }
+      },
     }));
     els.settingsResetBtn.addEventListener("click", () => showConfirmModal({
       title: "Restablecer configuración",
       message: "Se recuperarán los valores predeterminados. Los trabajos guardados no se eliminarán.",
       confirmLabel: "Restablecer",
-      onConfirm: () => { K3D.settings.reset(); renderSettingsView(); updateBreakdownLabels(); applyCompanyBranding(); showToast("Configuración restablecida"); },
+      onConfirm: () => {
+        try {
+          K3D.settings.reset();
+          renderSettingsView();
+          updateBreakdownLabels();
+          applyCompanyBranding();
+          showToast("Configuración restablecida");
+        } catch (error) {
+          console.error("Error restableciendo la configuración:", error);
+          showToast(getUserFacingErrorMessage(error, "No se pudo restablecer la configuración"));
+        }
+      },
     }));
     renderSettingsView();
   }

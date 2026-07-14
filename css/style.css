@@ -55,6 +55,8 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
+  width: 100%;
+  max-width: 100%;
 }
 
 body {
@@ -62,6 +64,7 @@ body {
   color: var(--text);
   font-family: var(--font-display);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
   overflow: hidden;
   /* la app se siente como software de escritorio: sin scroll de página */
 }
@@ -71,8 +74,10 @@ body {
    ========================================================================== */
 .app-shell {
   display: flex;
-  height: 100vh;
-  width: 100vw;
+  height: 100dvh;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 /* ==========================================================================
@@ -205,18 +210,65 @@ body {
    ========================================================================== */
 .main {
   flex: 1;
+  height: 100%;
   min-width: 0;
-  overflow-y: visible;
+  min-height: 0;
+  overflow: hidden;
   padding: 32px 40px 48px;
 }
 
 .view {
   display: none;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  overflow: hidden;
   animation: fadeIn 0.18s ease;
 }
 
 .view.is-active {
   display: block;
+}
+
+#view-settings.is-active,
+#view-new-quote.is-active,
+#view-jobs.is-active,
+#view-history.is-active {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 6px;
+  padding-bottom: 8px;
+}
+
+#view-settings.is-active {
+  display: flex;
+  flex-direction: column;
+}
+
+#view-dashboard.is-active {
+  overflow: hidden;
+}
+
+#settingsForm,
+.settings-layout {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+#view-settings.is-active > #settingsForm {
+  min-height: 0;
+}
+
+#settingsForm,
+.settings-layout,
+.settings-card {
+  overflow: visible;
 }
 
 @keyframes fadeIn {
@@ -1345,23 +1397,6 @@ select:focus-visible {
 /* ========================================================================== 
    V2.2 — Responsive real: sin desplazamiento horizontal y menú móvil drawer
    ========================================================================== */
-html {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
-}
-
-body {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
-}
-
-.app-shell {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-}
 
 .main,
 .view,
@@ -1600,31 +1635,32 @@ canvas {
   cursor: pointer;
   position: relative;
   min-width: 0;
-    flex-wrap: wrap;
-  }
+  flex-wrap: wrap;
+}
 
-  .setting-toggle>span:first-child {
-    display: flex;
-    min-width: 0;
-    max-width: 100%;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 3px;
-    overflow-wrap: anywhere;
-  }
+.setting-toggle > span:first-child {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
 
-  .setting-toggle strong {
-    font-size: 12.5px;
-  }
+.setting-toggle strong {
+  font-size: 12.5px;
+}
 
-  .toggle-ui {
-    margin-left: auto;
-    flex-shrink: 0;
+.setting-toggle input {
+  position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
 .toggle-ui {
+  margin-left: auto;
+  flex-shrink: 0;
   position: relative;
   width: 42px;
   height: 24px;
@@ -1804,184 +1840,12 @@ canvas {
   }
 }
 
-/* ========================================================================== 
-   Corrección visual: identidad centrada en sidebar contraído (escritorio)
-   ========================================================================== */
-@media (min-width: 861px) {
-  body.sidebar-collapsed .sidebar-toggle {
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  body.sidebar-collapsed .sidebar__brand {
-    width: 100%;
-    justify-content: center;
-    gap: 0;
-    padding-left: 0;
-    padding-right: 0;
-  }
-
-  /* Oculta completamente el texto para que no reserve ancho ni se recorte. */
-  body.sidebar-collapsed .sidebar__brand-text {
-    display: none;
-  }
-
-  body.sidebar-collapsed .sidebar__logo,
-  body.sidebar-collapsed .sidebar__logo-fallback {
-    width: 34px;
-    height: 34px;
-    margin: 0 auto;
-  }
-
-  body.sidebar-collapsed .sidebar__logo-fallback {
-    font-size: 10px;
-    letter-spacing: 0;
-  }
-}
-
 /* ==========================================================================
-   LAYOUT RESPONSIVE CONSOLIDADO
+   Layout mobile
    --------------------------------------------------------------------------
-   Escritorio:
-   - El navegador y el shell nunca generan scroll.
-   - Dashboard y Nueva Cotización permanecen contenidos en la pantalla.
-   - Configuración usa un único scroll interno.
-   - Trabajos e Historial pueden desplazarse si la lista supera la altura.
-
-   Móvil:
-   - El navegador controla el único scroll vertical.
-   - La barra superior mantiene logo, nombre y subtítulo.
-   - El drawer de navegación puede desplazarse de manera independiente.
+   En pantallas angostas, el navegador recupera el scroll vertical y el
+   drawer de navegación gestiona su propio desplazamiento.
    ========================================================================== */
-
-/* ---------- Escritorio --------------------------------------------------- */
-@media (min-width: 861px) {
-
-  html,
-  body {
-    width: 100%;
-    height: 100%;
-    max-height: 100%;
-    overflow: hidden !important;
-  }
-
-  body {
-    padding: 0;
-  }
-
-  .app-shell {
-    width: 100%;
-    height: 100dvh;
-    min-width: 0;
-    min-height: 0;
-    max-height: 100dvh;
-    overflow: hidden;
-  }
-
-  .sidebar {
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .main {
-    display: block;
-    width: auto;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    max-height: 100%;
-    padding: 32px 40px 48px;
-    overflow: hidden;
-  }
-
-  .view {
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    max-width: 100%;
-    overflow: hidden;
-  }
-
-  /*
-    Configuración necesita desplazamiento por su extensión. Trabajos e
-    Historial conservan acceso a listas largas sin devolver el scroll al body.
-  */
-  #view-settings.is-active,
-  #view-new-quote.is-active,
-  #view-jobs.is-active,
-  #view-history.is-active {
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    padding-right: 6px;
-    padding-bottom: 8px;
-  }
-
-  #view-settings.is-active {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    max-height: 100%;
-  }
-
-  #view-dashboard.is-active {
-    overflow: hidden;
-  }
-
-  #settingsForm,
-  .settings-layout {
-    height: auto;
-    min-height: 0;
-    max-height: none;
-    flex: 1 1 auto;
-  }
-
-  #view-settings.is-active > #settingsForm {
-    min-height: 0;
-  }
-
-  #settingsForm,
-  .settings-layout,
-  .settings-card {
-    overflow: visible;
-  }
-
-  /* Sidebar contraído: identidad perfectamente centrada y sin texto cortado. */
-  body.sidebar-collapsed .sidebar-toggle {
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  body.sidebar-collapsed .sidebar__brand {
-    width: 100%;
-    justify-content: center;
-    gap: 0;
-    padding-left: 0;
-    padding-right: 0;
-  }
-
-  body.sidebar-collapsed .sidebar__brand-text {
-    display: none;
-  }
-
-  body.sidebar-collapsed .sidebar__logo,
-  body.sidebar-collapsed .sidebar__logo-fallback {
-    width: 34px;
-    height: 34px;
-    margin: 0 auto;
-  }
-
-  body.sidebar-collapsed .sidebar__logo-fallback {
-    font-size: 10px;
-    letter-spacing: 0;
-  }
-}
-
-/* ---------- Móvil -------------------------------------------------------- */
 @media (max-width: 860px) {
   html {
     width: 100%;
@@ -2093,7 +1957,20 @@ canvas {
   }
 
   .sidebar__footer {
-    display: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 9.5px;
+    color: var(--text-faint);
+    white-space: nowrap;
+    z-index: 51;
   }
 
   .sidebar__nav {
@@ -2216,8 +2093,6 @@ canvas {
   }
 }
 
-@media (min-width: 861px) {
-  #view-new-quote.is-active .workspace {
-    padding-bottom: 12px;
-  }
+#view-new-quote.is-active .workspace {
+  padding-bottom: 12px;
 }
