@@ -50,23 +50,28 @@
   display: none !important;
 }
 
-html,
-body {
+html {
   margin: 0;
   padding: 0;
-  height: 100%;
   width: 100%;
+  min-height: 100%;
   max-width: 100%;
 }
 
 body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100dvh;
+  max-width: 100%;
+
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-display);
   -webkit-font-smoothing: antialiased;
+
   overflow-x: hidden;
-  overflow: hidden;
-  /* la app se siente como software de escritorio: sin scroll de página */
+  overflow-y: auto;
 }
 
 /* ==========================================================================
@@ -74,7 +79,7 @@ body {
    ========================================================================== */
 .app-shell {
   display: flex;
-  height: 100dvh;
+  min-height: 100dvh;
   min-width: 0;
   width: 100%;
   max-width: 100%;
@@ -84,15 +89,24 @@ body {
    Sidebar
    ========================================================================== */
 .sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+
   width: var(--sidebar-width);
+  height: 100dvh;
   flex-shrink: 0;
+
   background: var(--surface-sidebar);
   border-right: 1px solid var(--border);
+
   display: flex;
   flex-direction: column;
+
   padding: 22px 16px;
-  transition: width 0.25s ease, padding 0.25s ease;
-  overflow: hidden;
+
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .sidebar__brand {
@@ -212,49 +226,37 @@ body {
    ========================================================================== */
 .main {
   flex: 1;
-  height: 100%;
+  width: 100%;
   min-width: 0;
-  min-height: 0;
-  overflow: hidden;
+  min-height: 100dvh;
+  overflow: visible;
   padding: 32px 40px 48px;
 }
 
 .view {
   display: none;
   width: 100%;
-  height: 100%;
   min-width: 0;
-  min-height: 0;
   max-width: 100%;
-  overflow: hidden;
+  overflow: visible;
   animation: fadeIn 0.18s ease;
 }
 
 .view.is-active {
   display: block;
 }
-
 /* Scroll interno de vistas: exclusivo de escritorio. En móvil el único
    scroll principal debe ser el del body (ver @media max-width: 860px), por
    lo que esta regla no debe aplicarse fuera de min-width: 861px. */
-@media (min-width: 861px) {
-  #view-settings.is-active,
-  #view-dashboard.is-active,
-  #view-new-quote.is-active,
-  #view-jobs.is-active,
-  #view-history.is-active {
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    padding-right: 6px;
-    padding-bottom: 8px;
-  }
-}
-
 #view-settings.is-active {
   display: flex;
   flex-direction: column;
+  overflow: visible;
+}
+
+.view.is-active {
+  display: block;
+  overflow: visible;
 }
 
 #settingsForm,
