@@ -244,18 +244,13 @@ body {
 
 .view.is-active {
   display: block;
-}
-/* Scroll interno de vistas: exclusivo de escritorio. En móvil el único
-   scroll principal debe ser el del body (ver @media max-width: 860px), por
-   lo que esta regla no debe aplicarse fuera de min-width: 861px. */
-#view-settings.is-active {
-  display: flex;
-  flex-direction: column;
   overflow: visible;
 }
 
-.view.is-active {
-  display: block;
+/* Configuración utiliza flex para organizar correctamente su formulario. */
+#view-settings.is-active {
+  display: flex;
+  flex-direction: column;
   overflow: visible;
 }
 
