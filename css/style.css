@@ -307,6 +307,48 @@ body {
 }
 
 /* ==========================================================================
+   Dashboard — pestañas (Resumen / Conversor opcional)
+   ========================================================================== */
+.dashboard-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.dashboard-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-faint);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 4px;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.dashboard-tab + .dashboard-tab {
+  margin-left: 14px;
+}
+
+.dashboard-tab:hover {
+  color: var(--text-dim);
+}
+
+.dashboard-tab.is-active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.dashboard-tab-panel[hidden] {
+  display: none !important;
+}
+
+/* ==========================================================================
    Buscador global
    ========================================================================== */
 .global-search {
@@ -687,11 +729,12 @@ body {
 }
 
 /* ==========================================================================
-   Nueva Cotización — 3 columnas (cliente | conversor | precio final)
+   Nueva Cotización — 2 columnas (cliente | precio final)
+   El conversor de referencia vive ahora en Dashboard → pestaña «Conversor».
    ========================================================================== */
 .workspace {
   display: grid;
-  grid-template-columns: 1fr 1.1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 20px;
   align-items: start;
 }
@@ -704,36 +747,15 @@ body {
   box-shadow: var(--shadow-card);
 }
 
-/* Conversor: sigue completo, pero con menor peso visual para actuar como apoyo. */
-.card--converter {
-  background: var(--surface-raised);
-  border-color: var(--border-soft);
-  box-shadow: none;
-  padding: 18px;
+/* Conversor: pestaña opcional del Dashboard — ancho de lectura cómodo,
+   independiente del flujo principal de cotización. */
+.converter-panel {
+  max-width: 480px;
+  margin: 0 auto;
 }
 
-.card--converter .card__subtitle {
-  margin-bottom: 12px;
-}
-
-.card--converter .field {
-  margin-bottom: 10px;
-}
-
-.card--converter .field__hint {
-  font-size: 10.5px;
-}
-
-.card--converter .chip-row {
-  margin-top: 4px;
-}
-
-.card--converter .chip {
-  padding: 4px 10px;
-}
-
-.card--converter .btn--primary {
-  margin-top: 8px;
+.converter-panel__form .field {
+  margin-bottom: 14px;
 }
 
 .card__title {
@@ -942,7 +964,7 @@ body {
   font-family: var(--font-mono);
 }
 
-.card--converter .fx-status {
+.converter-panel .fx-status {
   padding: 8px 12px;
   margin-bottom: 12px;
   font-size: 11px;
@@ -994,7 +1016,7 @@ body {
   text-align: center;
 }
 
-.card--converter .estimate {
+.converter-panel .estimate {
   margin-top: 12px;
   padding-top: 12px;
 }
@@ -1030,7 +1052,7 @@ body {
   /* apagado a propósito: es solo referencia */
 }
 
-.card--converter .estimate__value {
+.converter-panel .estimate__value {
   font-size: 24px;
 }
 
@@ -1605,7 +1627,7 @@ canvas {
 }
 
 .workspace {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .job-card__top,

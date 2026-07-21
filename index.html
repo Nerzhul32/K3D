@@ -85,61 +85,154 @@
           </div>
         </header>
 
-        <!-- Resultados de búsqueda — reemplazan el contenido normal del
-             dashboard mientras haya texto en el buscador. -->
-        <div class="search-results" id="searchResults" hidden>
-          <div class="search-results__header">
-            <span id="searchResultsCount"></span>
-            <button type="button" class="link-btn" id="clearSearchBtn">Limpiar búsqueda ✕</button>
-          </div>
-          <div class="job-grid" id="searchResultsGrid"></div>
-          <p class="empty-state" id="searchEmptyState" hidden>No se encontraron registros relacionados.</p>
+        <!-- Pestañas del dashboard: Resumen (por defecto) y Conversor (opcional) -->
+        <div class="dashboard-tabs" id="dashboardTabs" role="tablist">
+          <button type="button" class="dashboard-tab is-active" data-dashboard-tab="summary" role="tab"
+            aria-selected="true">Resumen</button>
+          <button type="button" class="dashboard-tab" data-dashboard-tab="converter" role="tab"
+            aria-selected="false">Conversor USD → CLP</button>
         </div>
 
-        <!-- Contenido normal del dashboard -->
-        <div class="dashboard-content" id="dashboardContent">
-          <div class="metrics-grid" id="metricsGrid"></div>
+        <!-- ===== Pestaña: Resumen ===== -->
+        <div class="dashboard-tab-panel" id="dashboardPanelSummary" data-dashboard-panel="summary">
+          <!-- Resultados de búsqueda — reemplazan el contenido normal del
+               dashboard mientras haya texto en el buscador. -->
+          <div class="search-results" id="searchResults" hidden>
+            <div class="search-results__header">
+              <span id="searchResultsCount"></span>
+              <button type="button" class="link-btn" id="clearSearchBtn">Limpiar búsqueda ✕</button>
+            </div>
+            <div class="job-grid" id="searchResultsGrid"></div>
+            <p class="empty-state" id="searchEmptyState" hidden>No se encontraron registros relacionados.</p>
+          </div>
 
-          <section class="panel dashboard-shortcuts">
+          <!-- Contenido normal del dashboard -->
+          <div class="dashboard-content" id="dashboardContent">
+            <div class="metrics-grid" id="metricsGrid"></div>
+
+            <section class="panel dashboard-shortcuts">
+              <div class="panel__header">
+                <div>
+                  <h2 class="panel__title">Accesos rápidos</h2>
+                  <p class="panel__subtitle">Atajos para las acciones más usadas del panel</p>
+                </div>
+              </div>
+              <div class="dashboard-shortcuts__grid">
+                <button type="button" class="btn btn--ghost dashboard-shortcut" id="dashboardNewQuoteBtn">Nueva Cotización</button>
+                <button type="button" class="btn btn--ghost dashboard-shortcut" id="dashboardJobsBtn">Trabajos</button>
+                <button type="button" class="btn btn--ghost dashboard-shortcut" id="dashboardSettingsBtn">Configuración</button>
+              </div>
+            </section>
+
+            <section class="panel dashboard-empty" id="dashboardEmpty" hidden>
+              <h2 class="panel__title">Aún no existen registros.</h2>
+              <p class="panel__subtitle">Crea tu primera cotización para comenzar y luego verás aquí el resumen de actividad.</p>
+            </section>
+
+            <div class="dashboard-columns" id="dashboardColumns">
+              <section class="panel">
+                <div class="panel__header">
+                  <div>
+                    <h2 class="panel__title">Últimos registros</h2>
+                    <p class="panel__subtitle">Cliente, estado, fecha y precio en una vista rápida</p>
+                  </div>
+                </div>
+                <div class="job-grid job-grid--compact" id="latestJobsGrid"></div>
+              </section>
+
+              <section class="panel">
+                <div class="panel__header">
+                  <div>
+                    <h2 class="panel__title">Actividad reciente</h2>
+                    <p class="panel__subtitle">Últimos movimientos registrados en el sistema</p>
+                  </div>
+                </div>
+                <ul class="activity-list" id="activityList"></ul>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== Pestaña: Conversor (opcional) ===== -->
+        <div class="dashboard-tab-panel" id="dashboardPanelConverter" data-dashboard-panel="converter" hidden>
+          <section class="panel converter-panel">
             <div class="panel__header">
               <div>
-                <h2 class="panel__title">Accesos rápidos</h2>
-                <p class="panel__subtitle">Atajos para las acciones más usadas del panel</p>
+                <h2 class="panel__title">Conversor de referencia</h2>
+                <p class="panel__subtitle">Herramienta opcional para estimar un precio base — el tipo de cambio se consulta solo al abrir esta pestaña</p>
               </div>
             </div>
-            <div class="dashboard-shortcuts__grid">
-              <button type="button" class="btn btn--ghost dashboard-shortcut" id="dashboardNewQuoteBtn">Nueva Cotización</button>
-              <button type="button" class="btn btn--ghost dashboard-shortcut" id="dashboardJobsBtn">Trabajos</button>
-              <button type="button" class="btn btn--ghost dashboard-shortcut" id="dashboardSettingsBtn">Configuración</button>
+
+            <div class="fx-status" id="quoteFxStatus" data-state="loading">
+              <span class="fx-status__dot"></span>
+              <span class="fx-status__text" id="quoteFxStatusText">Consultando tipo de cambio…</span>
+            </div>
+
+            <form id="quoteEstimateForm" class="form converter-panel__form" novalidate>
+              <div class="field">
+                <label for="quoteUsdInput">Costo base (USD)</label>
+                <div class="input-shell">
+                  <span class="input-prefix">US$</span>
+                  <input type="number" id="quoteUsdInput" placeholder="0.00" step="0.01" min="0" inputmode="decimal"
+                    autocomplete="off">
+                </div>
+                <span class="field__hint">Costo de referencia expresado en dólares</span>
+              </div>
+
+              <div class="field">
+                <label for="quoteMultiplierInput">Multiplicador</label>
+                <div class="input-shell">
+                  <span class="input-prefix">×</span>
+                  <input type="number" id="quoteMultiplierInput" value="2.5" step="0.1" min="0" inputmode="decimal"
+                    autocomplete="off">
+                </div>
+                <span class="field__hint">Permite incorporar costos, tiempo operativo y margen</span>
+                <div class="chip-row" id="quoteMultiplierChips">
+                  <button type="button" class="chip" data-multiplier="2.5">2.5×</button>
+                  <button type="button" class="chip" data-multiplier="3.0">3.0×</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="quoteDolarInput">
+                  Tipo de cambio (CLP)
+                  <button type="button" id="quoteRefreshFx" class="link-btn" title="Actualizar tipo de cambio">↻
+                    actualizar</button>
+                </label>
+                <div class="input-shell">
+                  <span class="input-prefix">$</span>
+                  <input type="number" id="quoteDolarInput" placeholder="Cargando…" step="0.01" min="0"
+                    inputmode="decimal" autocomplete="off">
+                </div>
+                <div class="field__hint-row">
+                  <span class="field__hint" id="quoteDolarHint">Se obtiene automáticamente desde mindicador.cl</span>
+                  <span class="source-badge" id="quoteDolarSourceBadge" data-source="api">automático</span>
+                </div>
+              </div>
+
+              <div class="error-banner" id="quoteErrorBanner" hidden>
+                <strong>No se pudo obtener el tipo de cambio automáticamente.</strong>
+                <span>Ingresa el valor manualmente en el campo de arriba para continuar.</span>
+              </div>
+
+              <button type="submit" class="btn btn--primary" id="quoteEstimateBtn">Calcular referencia</button>
+            </form>
+
+            <div class="estimate" id="estimate">
+              <span class="estimate__label">Precio de referencia</span>
+              <div class="estimate__value-row">
+                <span class="estimate__currency">CLP</span>
+                <span class="estimate__value" id="quoteEstimateValue">$0</span>
+              </div>
+              <div class="estimate__breakdown" id="quoteEstimateBreakdown">
+                Ingresa los valores y presiona «Calcular referencia»
+              </div>
+              <span class="estimate__stale-notice">⚠ Referencia desactualizada — vuelve a calcular</span>
+              <button type="button" class="btn btn--ghost btn--use-final" id="quoteUseAsFinalBtn" disabled>
+                Usar como precio final en Nueva Cotización →
+              </button>
             </div>
           </section>
-
-          <section class="panel dashboard-empty" id="dashboardEmpty" hidden>
-            <h2 class="panel__title">Aún no existen registros.</h2>
-            <p class="panel__subtitle">Crea tu primera cotización para comenzar y luego verás aquí el resumen de actividad.</p>
-          </section>
-
-          <div class="dashboard-columns" id="dashboardColumns">
-            <section class="panel">
-              <div class="panel__header">
-                <div>
-                  <h2 class="panel__title">Últimos registros</h2>
-                  <p class="panel__subtitle">Cliente, estado, fecha y precio en una vista rápida</p>
-                </div>
-              </div>
-              <div class="job-grid job-grid--compact" id="latestJobsGrid"></div>
-            </section>
-
-            <section class="panel">
-              <div class="panel__header">
-                <div>
-                  <h2 class="panel__title">Actividad reciente</h2>
-                  <p class="panel__subtitle">Últimos movimientos registrados en el sistema</p>
-                </div>
-              </div>
-              <ul class="activity-list" id="activityList"></ul>
-            </section>
-          </div>
         </div>
       </section>
 
@@ -209,83 +302,7 @@
             </div>
           </section>
 
-          <!-- 2) CONVERSOR / REFERENCIA — herramienta auxiliar -->
-          <section class="card card--converter">
-            <h2 class="card__title">Conversor de referencia</h2>
-            <p class="card__subtitle">Herramienta auxiliar para estimar un precio base</p>
-
-            <div class="fx-status" id="quoteFxStatus" data-state="loading">
-              <span class="fx-status__dot"></span>
-              <span class="fx-status__text" id="quoteFxStatusText">Consultando tipo de cambio…</span>
-            </div>
-
-            <form id="quoteEstimateForm" class="form" novalidate>
-              <div class="field">
-                <label for="quoteUsdInput">Costo base (USD)</label>
-                <div class="input-shell">
-                  <span class="input-prefix">US$</span>
-                  <input type="number" id="quoteUsdInput" placeholder="0.00" step="0.01" min="0" inputmode="decimal"
-                    autocomplete="off">
-                </div>
-                <span class="field__hint">Costo de referencia expresado en dólares</span>
-              </div>
-
-              <div class="field">
-                <label for="quoteMultiplierInput">Multiplicador</label>
-                <div class="input-shell">
-                  <span class="input-prefix">×</span>
-                  <input type="number" id="quoteMultiplierInput" value="2.5" step="0.1" min="0" inputmode="decimal"
-                    autocomplete="off">
-                </div>
-                <span class="field__hint">Permite incorporar costos, tiempo operativo y margen</span>
-                <div class="chip-row" id="quoteMultiplierChips">
-                  <button type="button" class="chip" data-multiplier="2.5">2.5×</button>
-                  <button type="button" class="chip" data-multiplier="3.0">3.0×</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <label for="quoteDolarInput">
-                  Tipo de cambio (CLP)
-                  <button type="button" id="quoteRefreshFx" class="link-btn" title="Actualizar tipo de cambio">↻
-                    actualizar</button>
-                </label>
-                <div class="input-shell">
-                  <span class="input-prefix">$</span>
-                  <input type="number" id="quoteDolarInput" placeholder="Cargando…" step="0.01" min="0"
-                    inputmode="decimal" autocomplete="off">
-                </div>
-                <div class="field__hint-row">
-                  <span class="field__hint" id="quoteDolarHint">Se obtiene automáticamente desde mindicador.cl</span>
-                  <span class="source-badge" id="quoteDolarSourceBadge" data-source="api">automático</span>
-                </div>
-              </div>
-
-              <div class="error-banner" id="quoteErrorBanner" hidden>
-                <strong>No se pudo obtener el tipo de cambio automáticamente.</strong>
-                <span>Ingresa el valor manualmente en el campo de arriba para continuar.</span>
-              </div>
-
-              <button type="submit" class="btn btn--primary" id="quoteEstimateBtn">Calcular referencia</button>
-            </form>
-
-            <div class="estimate" id="estimate">
-              <span class="estimate__label">Precio de referencia</span>
-              <div class="estimate__value-row">
-                <span class="estimate__currency">CLP</span>
-                <span class="estimate__value" id="quoteEstimateValue">$0</span>
-              </div>
-              <div class="estimate__breakdown" id="quoteEstimateBreakdown">
-                Ingresa los valores y presiona «Calcular referencia»
-              </div>
-              <span class="estimate__stale-notice">⚠ Referencia desactualizada — vuelve a calcular</span>
-              <button type="button" class="btn btn--ghost btn--use-final" id="quoteUseAsFinalBtn" disabled>
-                Usar como precio final →
-              </button>
-            </div>
-          </section>
-
-          <!-- 3) PRECIO FINAL — fuente de verdad única -->
+          <!-- 2) PRECIO FINAL — fuente de verdad única -->
           <section class="card card--final">
             <h2 class="card__title">Precio final</h2>
             <p class="card__subtitle">Este valor es el que se copia, redondea y exporta</p>
@@ -297,7 +314,7 @@
                 <input type="number" id="quoteFinalPriceInput" placeholder="0" step="1" min="0" inputmode="decimal"
                   autocomplete="off">
               </div>
-              <span class="field__hint">Puedes escribirlo directamente, sin usar el conversor</span>
+              <span class="field__hint">Puedes escribirlo directamente, o usar el <a href="#" id="quoteGoToConverterLink" class="link-btn">conversor opcional</a> en Dashboard</span>
             </div>
 
             <button type="button" class="btn btn--ghost" id="quoteRoundBtn" disabled>Redondear precio</button>

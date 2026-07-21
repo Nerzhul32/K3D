@@ -37,6 +37,11 @@ K3D.ui = (function () {
     dashboardJobsBtn: document.getElementById("dashboardJobsBtn"),
     dashboardSettingsBtn: document.getElementById("dashboardSettingsBtn"),
 
+    // Dashboard — pestañas (Resumen / Conversor opcional)
+    dashboardTabButtons: document.querySelectorAll(".dashboard-tab[data-dashboard-tab]"),
+    dashboardTabPanels: document.querySelectorAll(".dashboard-tab-panel[data-dashboard-panel]"),
+    quoteGoToConverterLink: document.getElementById("quoteGoToConverterLink"),
+
     // Nueva Cotización
     quoteClientNameInput: document.getElementById("quoteClientNameInput"),
     quoteClientContactInput: document.getElementById("quoteClientContactInput"),
@@ -310,6 +315,40 @@ K3D.ui = (function () {
     if (viewName === "jobs") renderJobsView();
     if (viewName === "history") renderHistoryView();
     if (viewName === "settings") renderSettingsView();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Dashboard — pestañas (Resumen / Conversor opcional)                  */
+  /* ---------------------------------------------------------------- */
+
+  let converterFxLoaded = false; // el tipo de cambio solo se consulta al abrir la pestaña, no al iniciar la app
+
+  function switchDashboardTab(tabName) {
+    els.dashboardTabButtons.forEach((btn) => {
+      const isActive = btn.dataset.dashboardTab === tabName;
+      btn.classList.toggle("is-active", isActive);
+      btn.setAttribute("aria-selected", String(isActive));
+    });
+    els.dashboardTabPanels.forEach((panel) => {
+      panel.hidden = panel.dataset.dashboardPanel !== tabName;
+    });
+
+    if (tabName === "converter" && !converterFxLoaded) {
+      converterFxLoaded = true;
+      fetchDolarIntoQuoteForm();
+    }
+  }
+
+  function initDashboardTabs() {
+    els.dashboardTabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => switchDashboardTab(btn.dataset.dashboardTab));
+    });
+
+    els.quoteGoToConverterLink?.addEventListener("click", (event) => {
+      event.preventDefault();
+      switchView("dashboard");
+      switchDashboardTab("converter");
+    });
   }
 
   function initNavigation() {
@@ -746,7 +785,8 @@ K3D.ui = (function () {
       : Math.round(quoteState.estimatedCLP);
     els.quoteFinalPriceInput.value = finalValue;
     syncFinalPriceFromInput();
-    showToast("Precio final actualizado");
+    switchView("new-quote"); // el conversor vive en Dashboard; se vuelve a Nueva Cotización para ver el resultado
+    showToast("Precio final actualizado en Nueva Cotización");
   }
 
   function handleMultiplierChipClick(event) {
@@ -981,7 +1021,9 @@ K3D.ui = (function () {
     els.quoteExportPdfBtn.addEventListener("click", handleExportQuotePdf);
     els.quoteSaveBtn.addEventListener("click", handleSaveQuote);
 
-    fetchDolarIntoQuoteForm();
+    // El tipo de cambio ya no se consulta al iniciar: el conversor es
+    // opcional (pestaña "Conversor" en Dashboard) y se carga recién al
+    // abrirlo — ver switchDashboardTab().
   }
 
   /* ---------------------------------------------------------------- */
@@ -1291,6 +1333,7 @@ K3D.ui = (function () {
       initSidebarToggle();
       initNavigation();
       initDashboardShortcuts();
+      initDashboardTabs();
       initGlobalSearch();
       initConfirmModal();
       initNewQuoteView();
