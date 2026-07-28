@@ -171,7 +171,19 @@ K3D.pdf = (function () {
       if (contacts.length) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(130, 130, 130); doc.text(contacts.join("   ·   "), marginX, footerY + 5); }
     }
 
-    doc.save(`${(order.id || "cotizacion").toLowerCase()}.pdf`);
+    const filename = `${(order.id || "cotizacion").toLowerCase()}.pdf`;
+    const pdfUrl = URL.createObjectURL(doc.output("blob"));
+    const previewWindow = window.open(pdfUrl, "_blank");
+    const downloadLink = document.createElement("a");
+    downloadLink.href = pdfUrl;
+    downloadLink.download = filename;
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+
+    // La vista previa puede seguir leyendo el Blob mientras esté abierta.
+    setTimeout(() => URL.revokeObjectURL(pdfUrl), 300000);
+    return { filename, previewOpened: Boolean(previewWindow) };
   }
 
   return { exportQuotationPdf };

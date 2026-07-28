@@ -204,6 +204,12 @@ K3D.ui = (function () {
     toastTimeout = setTimeout(() => els.toast.classList.remove("show"), 2200);
   }
 
+  function getPdfExportSuccessMessage(previewOpened, label) {
+    return previewOpened
+      ? `${label} se descargó y se abrió en una pestaña nueva`
+      : `${label} se descargó. Permite ventanas emergentes para abrirla automáticamente`;
+  }
+
   /* ---------------------------------------------------------------- */
   /* Validación de campos                                                */
   /* --------------------------------------------------------------------
@@ -449,8 +455,8 @@ K3D.ui = (function () {
     if (interactive) {
       card.querySelector(".job-card__pdf")?.addEventListener("click", () => {
         try {
-          pdf.exportQuotationPdf(order, els.logoImg);
-          showToast(`PDF de ${order.id} generado correctamente`);
+          const result = pdf.exportQuotationPdf(order, els.logoImg);
+          showToast(getPdfExportSuccessMessage(result.previewOpened, `PDF de ${order.id}`));
         } catch (error) {
           console.error("Error generando PDF del trabajo:", error);
           showToast(getUserFacingErrorMessage(error, "No se pudo generar el PDF"));
@@ -894,8 +900,8 @@ K3D.ui = (function () {
 
     setButtonLoading(els.quoteExportPdfBtn, true, "Generando…");
     try {
-      pdf.exportQuotationPdf(buildOrderFromQuoteForm(), els.logoImg);
-      showToast("Cotización PDF exportada correctamente");
+      const result = pdf.exportQuotationPdf(buildOrderFromQuoteForm(), els.logoImg);
+      showToast(getPdfExportSuccessMessage(result.previewOpened, "La cotización PDF"));
     } catch (error) {
       console.error(error);
       showToast(getUserFacingErrorMessage(error, "Error al generar el PDF"));
