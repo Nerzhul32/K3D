@@ -16,6 +16,20 @@ K3D.utils = (function () {
     }).format(Math.round(value || 0));
   }
 
+  /** Convierte una entrada CLP con puntos de miles a su valor numérico. */
+  function parseCLP(value) {
+    const digits = String(value ?? "").replace(/\D/g, "");
+    return digits ? Number(digits) : NaN;
+  }
+
+  /** Da formato CLP a un input mientras se escribe: 12345 -> 12.345. */
+  function formatCLPInput(input) {
+    const value = parseCLP(input.value);
+    input.value = Number.isFinite(value)
+      ? new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(value)
+      : "";
+  }
+
   /**
    * Redondeo "comercial": sube al múltiplo de 500 más cercano y, si cae en
    * un número redondo (x000), lo ajusta a x990.
@@ -114,6 +128,8 @@ K3D.utils = (function () {
 
   return {
     formatCLP,
+    parseCLP,
+    formatCLPInput,
     roundToCommercialPrice,
     formatDate,
     formatDateTime,

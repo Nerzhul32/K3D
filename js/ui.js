@@ -680,7 +680,8 @@ K3D.ui = (function () {
         console.warn("No se pudo guardar el tipo de cambio como respaldo:", error);
         showToast(getUserFacingErrorMessage(error, "No se pudo guardar el tipo de cambio como respaldo"));
       }
-      els.quoteDolarInput.value = valorDolar.toFixed(2);
+      els.quoteDolarInput.value = Math.round(valorDolar);
+      utils.formatCLPInput(els.quoteDolarInput);
       els.quoteDolarHint.textContent = "Obtenido automáticamente desde mindicador.cl";
       setFxStatus("ok", `Tipo de cambio actual: ${utils.formatCLP(valorDolar)}`);
       setDolarSource("api");
@@ -695,7 +696,8 @@ K3D.ui = (function () {
       const stored = K3D.storage.getLastValidDolar();
 
       if (stored) {
-        els.quoteDolarInput.value = stored.value.toFixed(2);
+        els.quoteDolarInput.value = Math.round(stored.value);
+        utils.formatCLPInput(els.quoteDolarInput);
         els.quoteDolarHint.textContent = `Sin conexión — usando el último valor guardado (${utils.formatDateTime(stored.timestamp)})`;
         setFxStatus("error", "No se pudo actualizar el tipo de cambio. Usando el último valor guardado.");
         setDolarSource("stored");
@@ -730,7 +732,7 @@ K3D.ui = (function () {
 
     const usd = parseFloat(els.quoteUsdInput.value);
     const multiplier = parseFloat(els.quoteMultiplierInput.value);
-    const dolar = parseFloat(els.quoteDolarInput.value);
+    const dolar = utils.parseCLP(els.quoteDolarInput.value);
 
     const usdOk = utils.isPositiveNumber(usd);
     const multiplierOk = utils.isPositiveNumber(multiplier);
@@ -784,6 +786,7 @@ K3D.ui = (function () {
       ? utils.roundToCommercialPrice(quoteState.estimatedCLP)
       : Math.round(quoteState.estimatedCLP);
     els.quoteFinalPriceInput.value = finalValue;
+    utils.formatCLPInput(els.quoteFinalPriceInput);
     syncFinalPriceFromInput();
     switchView("new-quote"); // el conversor vive en Dashboard; se vuelve a Nueva Cotización para ver el resultado
     showToast("Precio final actualizado en Nueva Cotización");
@@ -808,8 +811,9 @@ K3D.ui = (function () {
 
   function syncFinalPriceFromInput() {
     const raw = els.quoteFinalPriceInput.value;
-    const isValid = utils.isPositiveNumber(raw);
-    quoteState.finalPriceCLP = isValid ? parseFloat(raw) : null;
+    const finalPrice = utils.parseCLP(raw);
+    const isValid = utils.isPositiveNumber(finalPrice);
+    quoteState.finalPriceCLP = isValid ? finalPrice : null;
 
     // Solo se marca como error visual si el usuario ya escribió algo inválido;
     // el campo vacío al inicio no debe verse "en error" todavía.
@@ -841,6 +845,7 @@ K3D.ui = (function () {
     if (quoteState.finalPriceCLP == null) return;
     const commercial = utils.roundToCommercialPrice(quoteState.finalPriceCLP);
     els.quoteFinalPriceInput.value = commercial;
+    utils.formatCLPInput(els.quoteFinalPriceInput);
     syncFinalPriceFromInput();
     showToast(`Redondeado a ${utils.formatCLP(commercial)}`);
   }
@@ -1009,13 +1014,17 @@ K3D.ui = (function () {
     // Cambiar USD o dólar a mano también invalida el estimado ya calculado.
     els.quoteUsdInput.addEventListener("input", markEstimateStaleIfNeeded);
     els.quoteDolarInput.addEventListener("input", () => {
+      utils.formatCLPInput(els.quoteDolarInput);
       markEstimateStaleIfNeeded();
       // Si el usuario escribe el dólar a mano, deja de ser un valor
       // automático/almacenado — se marca "manual" de inmediato.
       setDolarSource("manual");
     });
 
-    els.quoteFinalPriceInput.addEventListener("input", syncFinalPriceFromInput);
+    els.quoteFinalPriceInput.addEventListener("input", () => {
+      utils.formatCLPInput(els.quoteFinalPriceInput);
+      syncFinalPriceFromInput();
+    });
     els.quoteRoundBtn.addEventListener("click", handleRoundFinal);
     els.quoteCopyBtn.addEventListener("click", handleCopyFinal);
     els.quoteExportPdfBtn.addEventListener("click", handleExportQuotePdf);

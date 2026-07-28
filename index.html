@@ -90,7 +90,7 @@
           <button type="button" class="dashboard-tab is-active" data-dashboard-tab="summary" role="tab"
             aria-selected="true">Resumen</button>
           <button type="button" class="dashboard-tab" data-dashboard-tab="converter" role="tab"
-            aria-selected="false">Conversor USD → CLP</button>
+            aria-selected="false">Conversor USD/CLP</button>
         </div>
 
         <!-- ===== Pestaña: Resumen ===== -->
@@ -201,8 +201,8 @@
                 </label>
                 <div class="input-shell">
                   <span class="input-prefix">$</span>
-                  <input type="number" id="quoteDolarInput" placeholder="Cargando…" step="0.01" min="0"
-                    inputmode="decimal" autocomplete="off">
+                  <input type="text" id="quoteDolarInput" placeholder="Cargando…" inputmode="numeric"
+                    autocomplete="off">
                 </div>
                 <div class="field__hint-row">
                   <span class="field__hint" id="quoteDolarHint">Se obtiene automáticamente desde mindicador.cl</span>
@@ -311,8 +311,7 @@
               <label for="quoteFinalPriceInput">Precio final (CLP)</label>
               <div class="input-shell input-shell--final">
                 <span class="input-prefix">$</span>
-                <input type="number" id="quoteFinalPriceInput" placeholder="0" step="1" min="0" inputmode="decimal"
-                  autocomplete="off">
+                <input type="text" id="quoteFinalPriceInput" placeholder="0" inputmode="numeric" autocomplete="off">
               </div>
               <span class="field__hint">Puedes escribirlo directamente, o usar el <a href="#" id="quoteGoToConverterLink" class="link-btn">conversor opcional</a> en Dashboard</span>
             </div>
